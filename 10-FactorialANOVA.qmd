@@ -447,7 +447,7 @@ knitr::kable(df_int, row.names = FALSE, align = "lrrrrrrr",
                            "Plus grand mean", "Leftover", "Leftover squared", "Times 5 channels"))
 ```
 
-In a balanced 2x2 (the same number of channels in every cell, @sec-8assumptions), the four leftovers are the same size, two positive and two negative (@tbl-10ssint), so every channel's squared leftover is $`r round(mean(A) - (nopoll_mean + low_mean - gm),2)`^2$. Summing over the 20 channels gives $SS_\text{Interaction} = 20 \times `r round(mean(A) - (nopoll_mean + low_mean - gm),2)`^2 = `r round(sum(diff_sq),2)`$.
+In a balanced 2x2 (the same number of channels in every cell, @sec-9assumptions), the four leftovers are the same size, two positive and two negative (@tbl-10ssint), so every channel's squared leftover is $`r round(mean(A) - (nopoll_mean + low_mean - gm),2)`^2$. Summing over the 20 channels gives $SS_\text{Interaction} = 20 \times `r round(mean(A) - (nopoll_mean + low_mean - gm),2)`^2 = `r round(sum(diff_sq),2)`$.
 
 Each leftover is a quarter of the difference between differences computed earlier, $`r f1(simple_low - simple_high)`/4 = `r sprintf('%.2f', (simple_low - simple_high)/4)`$, so a larger gap between the two simple effects gives larger leftovers and a larger $SS_\text{Interaction}$. The main-effect shifts cancel in a difference between differences, so the `r f1(simple_low - simple_high)` is made of leftovers alone: $(`r sprintf('%.2f', (simple_low - simple_high)/4)` - (-`r sprintf('%.2f', (simple_low - simple_high)/4)`)) - (-`r sprintf('%.2f', (simple_low - simple_high)/4)` - `r sprintf('%.2f', (simple_low - simple_high)/4)`) = 4 \times `r sprintf('%.2f', (simple_low - simple_high)/4)` = `r f1(simple_low - simple_high)`$.
 
@@ -471,7 +471,7 @@ ss_cell  <- function(x) sum((x - mean(x))^2)
 
 $$SS_\text{Error} = `r round(ss_total,2)` - `r round(ss_poll,2)` - `r round(ss_flow,2)` - `r round(ss_int,2)` = `r round(ss_error,2)`$$
 
-$SS_\text{Error}$ is the same quantity as $SS_\text{Within}$ in the one-way ANOVA (@sec-8sswithin), the spread of channels around their own cell mean. We can check it directly. The squared distances of the channels from their own cell mean add up within each cell:
+$SS_\text{Error}$ is the same quantity as $SS_\text{Within}$ in the one-way ANOVA (@sec-9sswithin), the spread of channels around their own cell mean. We can check it directly. The squared distances of the channels from their own cell mean add up within each cell:
 
 $$\begin{aligned}
 \text{No pollution, low flow} &= `r sq_terms(A)` = `r f1(ss_cell(A))` \\
@@ -485,7 +485,7 @@ It is the variation none of the three effects can explain.
 
 ### Checking the assumptions
 
-A factorial ANOVA has the same test-specific assumptions as the one-way ANOVA (@sec-8assumptions): homogeneity of variance (similar spread in every cell) and approximately normal residuals. Here a residual is a channel's count minus its own cell mean, the same deviations that make up $SS_\text{Error}$. Check them the same way, before reading any $F$, with Levene's test across the four cells and a Q-Q plot or Shapiro-Wilk test on the residuals. The residuals come from the fitted model, so in R we enter the data and fit the model first, then set its table aside until the checks are done.
+A factorial ANOVA has the same test-specific assumptions as the one-way ANOVA (@sec-9assumptions): homogeneity of variance (similar spread in every cell) and approximately normal residuals. Here a residual is a channel's count minus its own cell mean, the same deviations that make up $SS_\text{Error}$. Check them the same way, before reading any $F$, with Levene's test across the four cells and a Q-Q plot or Shapiro-Wilk test on the residuals. The residuals come from the fitted model, so in R we enter the data and fit the model first, then set its table aside until the checks are done.
 
 ```{r}
 #| echo: true
@@ -512,7 +512,7 @@ For the stream data, Levene's test across the four cells gives $F(`r levene10[1,
 
 ### Degrees of freedom, mean squares, and $F$
 
-Each sum of squares becomes a mean square the same way it did in the one-way ANOVA (@sec-8meansquares), by dividing by its degrees of freedom. With $a$ levels of pollution, $b$ levels of flow, and $N$ channels in all:
+Each sum of squares becomes a mean square the same way it did in the one-way ANOVA (@sec-9meansquares), by dividing by its degrees of freedom. With $a$ levels of pollution, $b$ levels of flow, and $N$ channels in all:
 
 -   $df_\text{Pollution} = a-1 = 1$
 
@@ -566,11 +566,11 @@ anova_kable(aov_fit)
 
 The SS column matches the hand-calculated values above: `r round(ss_poll,2)` for Pollution, `r round(ss_flow,2)` for Flow, `r round(ss_int,2)` for the interaction, `r round(ss_error,2)` for Error. All three effects are significant here, including the interaction we previewed informally. The difference in the pollution effect between the two flow rates is larger than chance would produce.
 
-This example is balanced (@sec-8assumptions), with five stream channels in every condition. With unequal numbers, two things change. First, R computes the sums of squares one term at a time in the order the terms appear in `aov()`, so changing the order can change the results. Second, the marginal means become estimates from the fitted model, called estimated marginal means, instead of simple averages of the scores. Balanced designs avoid both complications, so plan equal sample sizes when you can.
+This example is balanced (@sec-9assumptions), with five stream channels in every condition. With unequal numbers, two things change. First, R computes the sums of squares one term at a time in the order the terms appear in `aov()`, so changing the order can change the results. Second, the marginal means become estimates from the fitted model, called estimated marginal means, instead of simple averages of the scores. Balanced designs avoid both complications, so plan equal sample sizes when you can.
 
 ### Effect size in a factorial design
 
-The one-way ANOVA had one effect and so needed one effect size, $\eta^2 = SS_\text{Between}/SS_\text{Total}$ (@sec-8etasq). A 2x2 runs three tests, so it needs three effect sizes, and the sums of squares we just computed by hand are all the ingredients required.
+The one-way ANOVA had one effect and so needed one effect size, $\eta^2 = SS_\text{Between}/SS_\text{Total}$ (@sec-9etasq). A 2x2 runs three tests, so it needs three effect sizes, and the sums of squares we just computed by hand are all the ingredients required.
 
 The direct extension keeps $SS_\text{Total}$ in the denominator for every effect:
 
@@ -837,7 +837,7 @@ knitr::kable(
 )
 ```
 
-Both comparisons in @tbl-10simpleeffects clear the critical value, $t_{crit}(16) = 2.12$ at $\alpha=0.05$, two-tailed, with $t = `r sprintf("%.2f", ts[1])`$ under low flow and $t = `r sprintf("%.2f", ts[2])`$ under high flow. Both rows are significant, so pollution lowered species count at both flow rates, and the interaction says the drop was larger under low flow (`r f1(simple_low)` species) than under high flow (`r f1(simple_high)` species). If the high-flow row had not been significant, that would mean the test could not detect a pollution effect at high flow. It would not show that the effect there is zero (@sec-8tukey).
+Both comparisons in @tbl-10simpleeffects clear the critical value, $t_{crit}(16) = 2.12$ at $\alpha=0.05$, two-tailed, with $t = `r sprintf("%.2f", ts[1])`$ under low flow and $t = `r sprintf("%.2f", ts[2])`$ under high flow. Both rows are significant, so pollution lowered species count at both flow rates, and the interaction says the drop was larger under low flow (`r f1(simple_low)` species) than under high flow (`r f1(simple_high)` species). If the high-flow row had not been significant, that would mean the test could not detect a pollution effect at high flow. It would not show that the effect there is zero (@sec-9tukey).
 
 When a factor has only two levels, as Pollution does here, each simple-effects test compares those two levels, so it is the full answer. When a factor has three or more levels, a significant simple effect says only that some levels differ at that level of the other factor, and pairwise comparisons are needed to say which.
 :::
@@ -846,7 +846,7 @@ When a factor has only two levels, as Pollution does here, each simple-effects t
 
 When we conduct a two-way ANOVA, we always begin by reading the interaction term, because it decides what the main effects mean.
 
--   If the interaction is *not significant*, examine the two main effects separately, interpreting each as an overall difference averaged across the other factor. If a significant main effect has three or more levels, follow it with Tukey HSD on that factor, exactly as in @sec-8tukey.
+-   If the interaction is *not significant*, examine the two main effects separately, interpreting each as an overall difference averaged across the other factor. If a significant main effect has three or more levels, follow it with Tukey HSD on that factor, exactly as in @sec-9tukey.
 
 -   If the interaction is significant, lead with the simple effects: how one factor behaves at each level of the other. "Pollution reduced species count sharply under low flow, and less under high flow" is a simple-effects sentence. "There was a main effect of pollution" on its own is not enough. Whether the main effect is still worth reporting depends on the direction of the simple effects:
 
@@ -1214,7 +1214,7 @@ Graph it as two 2x2 plots side by side, one for each season. A three-way interac
 
 ### Mixed designs {#sec-10mixed}
 
-A **mixed design** has at least one between-subjects factor and at least one within-subjects factor (@sec-8rmanova). For example, sites or treatments could be a between-subjects factor, and repeated measures over time a within-subjects factor.
+A **mixed design** has at least one between-subjects factor and at least one within-subjects factor (@sec-9rmanova). For example, sites or treatments could be a between-subjects factor, and repeated measures over time a within-subjects factor.
 
 The interpretation of main effects and interactions is the same, but the error terms used in the $F$-tests differ, and the data structure must account for repeated measures. These models are important in longitudinal and environmental time-series studies, but they're beyond our current scope.
 

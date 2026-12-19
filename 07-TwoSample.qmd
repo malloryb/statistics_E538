@@ -1,0 +1,1008 @@
+---
+editor: source
+author: 
+  - Mallory Barnes
+aliases: [redirects/nonparametric.html]
+---
+
+```{r, include = FALSE}
+source("global_stuff.R")
+set.seed(538)
+```
+
+```{r, echo=FALSE}
+library(ggplot2)
+library(dplyr)
+library(broom)
+library(tidyverse)
+
+fmt_p <- function(p) ifelse(p < .001, "< 0.001", formatC(p, digits = 3, format = "f"))
+fmt_p_eq <- function(p) ifelse(p < .001, "< 0.001", paste("=", formatC(p, digits = 3, format = "f")))
+
+# Histogram helpers for the simulation section, so those figures match the
+# rest of the book instead of falling back to base graphics.
+hist_t <- function(ts, title = NULL) {
+  ggplot(data.frame(t = ts), aes(x = t)) +
+    geom_histogram(bins = 30) +
+    labs(x = "Simulated t", y = "Count", title = title)
+}
+
+hist_p <- function(ps, title = NULL) {
+  ggplot(data.frame(p = ps), aes(x = p)) +
+    geom_histogram(breaks = seq(0, 1, .05)) +
+    scale_x_continuous(breaks = seq(0, 1, .1)) +
+    labs(x = "Simulated p-value", y = "Count", title = title)
+}
+
+# Critical values of a discrete statistic: the most extreme values whose tail
+# share is at most .025. Taken from the exact null (every sign pattern or every
+# split, which the simulation approximates). A raw quantile() can return a value
+# whose tail share is just over .025, putting a non-significant result inside
+# the region.
+exact_crit <- function(null) {
+  v <- sort(unique(null))
+  lo <- max(v[sapply(v, function(x) mean(null <= x)) <= .025])
+  hi <- min(v[sapply(v, function(x) mean(null >= x)) <= .025])
+  # each boundary sits halfway between the critical value and the next value inward
+  c(lo = lo, hi = hi, lo_edge = (lo + min(v[v > lo])) / 2, hi_edge = (hi + max(v[v < hi])) / 2)
+}
+
+# Simulated null histogram: sky bars, red on the part of each bar in the rejection
+# region, labeled critical lines (solid up to the bar height at the boundary, thin dashed
+# above it), observed statistic lime-green dotted.
+null_hist <- function(sim, exact, obs, stat, xlab, ylab = "Count out of 20,000 simulations") {
+  cr <- exact_crit(exact)
+  d <- tibble(x = sim, region = sim <= cr["lo"] | sim >= cr["hi"])
+  # bins of width 2 when both critical lines fall on bin edges, otherwise width 1
+  w <- if (abs(((cr["hi_edge"] - cr["lo_edge"]) / 2) %% 1) < 1e-9) 2 else 1
+  top <- max(hist(sim, breaks = seq(cr["hi_edge"] - w * ceiling((cr["hi_edge"] - min(sim)) / w) - w,
+                                    max(sim) + w, w), plot = FALSE)$counts)
+  edges <- cr[c("lo_edge", "hi_edge")]
+  # height of the tallest plotted bar touching each critical line (bins of width w anchored
+  # at hi_edge; a line on a bin edge touches two bars, one inside a bin touches one)
+  bar_h <- sapply(edges, function(e) {
+    k <- (e - cr["hi_edge"]) / w
+    ks <- if (abs(k - round(k)) < 1e-9) round(k) + c(-1, 0) else floor(k)
+    lo <- cr["hi_edge"] + w * ks
+    max(sapply(lo, function(a) sum(sim >= a & sim < a + w)))
+  })
+  ggplot(d, aes(x = x, fill = region, alpha = region)) +
+    geom_histogram(binwidth = w, boundary = cr["hi_edge"], closed = "left", colour = "white") +
+    scale_fill_manual(values = c(`FALSE` = "#008cff", `TRUE` = "red"), guide = "none") +
+    scale_alpha_manual(values = c(`FALSE` = 1, `TRUE` = .35), guide = "none") +
+    annotate("segment", x = edges, xend = edges, y = 0, yend = bar_h,
+             colour = "red", linewidth = 0.8) +
+    annotate("segment", x = edges, xend = edges, y = bar_h, yend = top * 1.08,
+             colour = "red", linetype = "dashed", linewidth = 0.6) +
+    annotate("text", x = cr[c("lo_edge", "hi_edge")], y = top * 1.13,
+             label = paste0(c("lower crit = ", "upper crit = "), cr[c("lo", "hi")]),
+             colour = "red", size = 3.8) +
+    annotate("segment", x = obs, xend = obs, y = 0, yend = top * 0.9,
+             colour = "limegreen", linetype = "dotted", linewidth = 1.6) +
+    annotate("text", x = obs - 0.8, y = top * 0.95, label = paste0("observed\n", stat, " = ", obs),
+             colour = "#1E9E1E", hjust = 1, size = 3.6, lineheight = 0.9) +
+    labs(x = xlab, y = ylab)
+}
+```
+
+# Paired and Two-Sample Tests {#sec-twosample}
+
+@sec-ttests compared one sample with a reference value. This chapter compares two conditions.
+
+The design decides the test. When the same units are measured twice, as before and after, the paired $t$-test works on each unit's difference score, which turns it back into a one-sample test on the differences. When the two conditions have different units, the independent-samples $t$-test compares the two group means.
+
+Each $t$-test is followed by its rank-based alternative, for data too skewed to trust $t$. The chapter ends with the chi-square test of independence, which asks whether two categorical variables are related and builds on the goodness-of-fit test in @sec-6gof.
+
+## The paired $t$-test {#sec-7paired}
+
+When the same units are measured twice (before/after, matched pairs), the question is whether they changed. The data for the test are difference scores. A **difference score** is one unit's second measurement minus its first.
+
+**Design in this worked example.** Ecologists measured soil moisture at 20 field plots before wetland restoration and again one year later, to see whether restoration increased moisture enough to support plant reestablishment and carbon sequestration. The soil moisture values are invented. @fig-7paireddesign shows the design.
+
+```{r}
+#| label: fig-7paireddesign
+#| fig-cap: "A paired design. The same 20 plots are measured before and after restoration."
+#| fig-alt: "Study design schematic. IV: restoration, before versus after. Two dashed boxes labeled Before and After, each n = 20 plots, with a note that these are the same 20 plots measured on both occasions. DV: soil moisture, percent."
+#| fig-asp: 0.34
+#| out-width: "100%"
+
+design_groups("Restoration (before vs. after)", c("Before", "After"), 20, "plots",
+              "Soil moisture (%)", "Did moisture change within each plot?",
+              kind = "Paired", dashed = TRUE,
+              note = "the same 20 plots, measured on both occasions")
+```
+
+The dashed boxes mark what makes this design paired. In the design figures in earlier chapters, the boxes held *different* units, and the test compared one set against another. Here both boxes hold the same 20 plots, so each plot's Before value can be subtracted from its own After value.
+
+**Define differences and their meaning.** Choose an order and stick to it:
+
+-   $d_i = \text{After}_i - \text{Before}_i$
+-   $d_i>0$: plot had more soil moisture after restoration (increase)
+-   $d_i<0$: plot had less soil moisture after restoration (decrease)
+
+This subtraction cancels between-plot variability (some plots are naturally wetter than others) and focuses on within-plot change, so the difference scores vary less than the raw soil moisture values do. A smaller $s_d$ gives a smaller standard error, so the paired test has more power than an independent-samples test (the third test in this chapter) on the same data.
+
+-   **Null ($H_0$):** restoration did not change soil moisture, $\mu_d = 0$, where $\mu_d$ is the mean difference score in the population of plots.
+-   **Alternative ($H_a$):** restoration changed soil moisture, $\mu_d \neq 0$.
+
+**Test on differences (paired $t$).** Compute one difference per plot, then run a one-sample $t$ against 0:
+
+$$\bar d=\frac{1}{n}\sum_{i=1}^n d_i, \quad
+s_d=\text{SD}(d_1,\ldots,d_n), \quad
+t = \frac{\bar d - 0}{s_d/\sqrt{n}}, \quad df=n-1.$$
+
+Here $n$ is the number of pairs, 20 plots in this study.
+
+$t$ has the same sign as $\bar d$. If you subtracted Before from After, a positive $t$ means moisture went up. Reversing the order flips the sign of every $d_i$, $\bar d$, and $t$, and leaves $p$ unchanged.
+
+**What to report.** $\bar d$ (the mean difference score), a 95% CI, $t(df)$, and $p$. Optionally add a standardized effect size, $\bar d / s_d$, the paired version of Cohen's $d$. Cohen's $d$ is the effect size from @sec-5effectsize.
+
+@tbl-7two-ds separates the two uses of the letter $d$.
+
+| Symbol | Meaning |
+|-------|-----------------------------------------------------|
+| $d_i$, $\bar d$, $s_d$ | Each plot's difference score (After minus Before), the mean of the difference scores, and their SD |
+| Cohen's $d$ | The effect size, always written out as "Cohen's $d$". For a paired design it is $\bar d / s_d$. |
+
+: The two uses of the letter $d$. {#tbl-7two-ds}
+
+### Calculating $t$ from the differences
+
+To calculate $t$ for a paired $t$-test, we use the one-sample $t$-test formula from the previous section, applied to the difference scores instead of raw scores.
+
+To keep the arithmetic short, we first work through five of the 20 plots by hand. The next section runs the test on all 20. The table below shows the five plots and each step toward $t$.
+
+```{r, echo=FALSE}
+# Soil moisture (%) at 5 paired restoration plots: before and after restoration
+before <- c(18, 22, 16, 25, 21)
+after  <- c(21, 26, 22, 29, 18)
+
+paired_sample_df <- data.frame(
+  plot   = 1:5,
+  Before = before,
+  After  = after
+)
+
+differences     <- paired_sample_df$After - paired_sample_df$Before
+diff_from_mean  <- round(differences - mean(differences), 2)
+Squared_differences <- round(diff_from_mean^2, 2)
+
+paired_sample_df <- cbind(paired_sample_df,
+                          differences,
+                          diff_from_mean,
+                          Squared_differences)
+
+paired_sample_df <- paired_sample_df %>%
+  rbind(c("Sums",  colSums(paired_sample_df[1:5, 2:6]))) %>%
+  rbind(c("Means", colMeans(paired_sample_df[1:5, 2:6]))) %>%
+  rbind(c(" ", " ", " ", " ", "sd",  round(sd(paired_sample_df[1:5, 4]), digits=3))) %>%
+  rbind(c(" ", " ", " ", " ", "SE",  round(sd(paired_sample_df[1:5, 4])/sqrt(5), digits=3))) %>%
+  rbind(c(" ", " ", " ", " ", "t",   round(mean(differences)/round(sd(paired_sample_df[1:5, 4])/sqrt(5), digits=3), 2)))
+paired_sample_df[6, 5] <- 0
+paired_sample_df[7, 5] <- 0
+knitr::kable(paired_sample_df,
+             col.names = c("Plot", "Before", "After", "Difference",
+                           "Deviation from mean difference score", "Squared deviation"),
+             caption = "Soil moisture (%) before and after restoration at five plots, with the steps for the paired t.")
+```
+
+The five differences are 3, 4, 6, 4, and $-3$. They add up to 14, and their squared deviations from 2.8 add up to 46.8.
+
+$$\begin{aligned}
+\bar d &= 14/5 = 2.8 \text{ percentage points} \\[1.2ex]
+s_d &= \sqrt{46.8/4} = 3.42 \\[1.2ex]
+SE_{\bar{d}} &= 3.42/\sqrt{5} = 1.53 \\[1.2ex]
+t &= 2.8/1.53 = 1.83
+\end{aligned}$$
+
+R gives almost the same numbers. The table rounds at each step, so its values differ slightly from R's.
+
+```{r}
+paired5_out <- t.test(differences, mu = 0)
+paired5_tidy <- broom::tidy(paired5_out) |>
+  mutate(statistic = round(statistic, 2), p.value = fmt_p(p.value))
+
+knitr::kable(
+  paired5_tidy[, c("estimate", "statistic", "parameter", "p.value")],
+  col.names = c("Mean difference score", "t", "df", "p"),
+  caption = "Paired t-test on 5 restoration plots."
+)
+```
+
+The mean difference score was $+2.8$ percentage points, so soil moisture increased on average. Getting a $p$-value from this $t$, and choosing one-tailed vs. two-tailed, works exactly like it did for the one-sample case (@sec-6onesample). Two-tailed, $t(4) = 1.83$, $p = 0.141$, which is not significant. With only five plots, a mean increase this large would not be unusual even if restoration had no effect on soil moisture.
+
+### Scaling to the full sample
+
+The five plots above are a subset of the full restoration study, which measured all 20 paired plots. In R, give `t.test()` the two columns and set `paired = TRUE`. It subtracts the second column from the first, so this call tests After minus Before. Running `t.test(after_full - before_full, mu = 0)` on the differences gives the same result.
+
+```{r}
+#| echo: true
+#| eval: false
+t.test(after_full, before_full, paired = TRUE)
+```
+
+```{r, echo=FALSE}
+before_full <- c(18, 22, 16, 25, 21, 27, 26, 23, 28, 23, 19, 19, 20, 25, 15, 24, 23, 16, 18, 21)
+after_full  <- c(21, 26, 22, 29, 18, 31, 31, 29, 29, 28, 16, 19, 20, 19, 18, 28, 25, 21, 18, 19)
+
+full20_out <- t.test(after_full, before_full, paired = TRUE)
+full20_tidy <- broom::tidy(full20_out) |>
+  mutate(estimate = round(estimate, 2), statistic = round(statistic, 2),
+         conf.low = round(conf.low, 2), conf.high = round(conf.high, 2),
+         p.value = fmt_p(p.value))
+
+knitr::kable(
+  full20_tidy[, c("estimate", "statistic", "parameter", "p.value", "conf.low", "conf.high")],
+  col.names = c("Mean difference score", "t", "df", "p", "95% CI lower", "95% CI upper"),
+  caption = "Paired t-test on all 20 restoration plots."
+)
+
+# Pieces of the paired CI, for the worked interval below
+n_full   <- length(after_full)
+d_full   <- after_full - before_full
+se_dfull <- sd(d_full) / sqrt(n_full)
+tcrit_19 <- qt(0.975, df = n_full - 1)
+
+# The same 20 plots analyzed, wrongly, as two independent groups
+wrong_indep <- t.test(after_full, before_full, var.equal = TRUE)
+```
+
+At $n=20$, $t(19) = `r sprintf("%.2f", full20_out$statistic)`$, $p `r fmt_p_eq(full20_out$p.value)`$, a significant result. The mean difference score (`r sprintf("%.2f", full20_out$estimate)` percentage points) is smaller than the 5-plot subset's `r round(mean(differences), 1)`. The larger $t$ comes from the standard error, which fell from `r round(sd(differences)/sqrt(5), 2)` to `r round(sd(after_full - before_full)/sqrt(20), 2)` with four times as many plots. Four times as many plots doubles $\sqrt{n}$, from $\sqrt{5} = 2.24$ to $\sqrt{20} = 4.47$, which halves the standard error. The SD of the differences barely changed, from `r round(sd(differences), 2)` to `r round(sd(after_full - before_full), 2)`. A mean increase of `r round(full20_out$estimate, 1)` points would be unlikely if restoration had no effect. With 20 plots, the test had more power to detect an effect of this size.
+
+Analyzed wrongly as two independent groups, the same 20 plots give $t(`r wrong_indep$parameter`) = `r sprintf("%.2f", wrong_indep$statistic)`$, $p `r fmt_p_eq(wrong_indep$p.value)`$, and the test fails to reject $H_0$. The pooled SD still contains the plot-to-plot differences that pairing removes.
+
+**Confidence interval.** The CI for a paired test follows the same recipe as the one-sample CI, the estimate plus or minus $t_{crit}$ times the estimate's standard error. Here the estimate is $\bar d$, its standard error is $s_d/\sqrt{n}$, and $t_{crit}$ comes from the $t$ distribution with $df = `r n_full - 1`$:
+
+$$\bar{d} \pm t_{crit} \cdot \frac{s_d}{\sqrt{n}} = `r sprintf("%.2f", mean(d_full))` \pm `r sprintf("%.2f", tcrit_19)` \times `r sprintf("%.2f", se_dfull)` = [`r sprintf("%.2f", full20_out$conf.int[1])`, `r sprintf("%.2f", full20_out$conf.int[2])`]$$
+
+This is the interval R reports in the table above. It is the 95% CI for the effect, the mean difference score for soil moisture, in percentage points.
+
+@tbl-7card-paired summarizes the paired $t$-test.
+
++:---------------+:--------------------------------------------------------------------------------+
+| Purpose        | Did the units change, on average?                                               |
+|                |                                                                                 |
+|                | Same units measured twice                                                       |
++----------------+---------------------------------------------------------------------------------+
+| Hypotheses     | $H_0: \mu_d = 0$, where $\mu_d$ is the population mean of the difference scores |
+|                |                                                                                 |
+|                | $H_a: \mu_d \neq 0$                                                             |
++----------------+---------------------------------------------------------------------------------+
+| Assumptions    | Difference scores approximately normal                                          |
++----------------+---------------------------------------------------------------------------------+
+| Test statistic | $d_i = \text{After}_i - \text{Before}_i$                                        |
+|                |                                                                                 |
+|                | $t = \bar d/(s_d/\sqrt{n})$                                                     |
+|                |                                                                                 |
+|                | $df = n - 1$, where $n$ is the number of pairs                                  |
++----------------+---------------------------------------------------------------------------------+
+| Report         | $\bar d$ and 95% CI                                                             |
+|                |                                                                                 |
+|                | $t(df)$ and $p$                                                                 |
+|                |                                                                                 |
+|                | Optionally, Cohen's $d = \bar d/s_d$                                            |
++----------------+---------------------------------------------------------------------------------+
+
+: Summary of the paired $t$-test. {#tbl-7card-paired tbl-colwidths="[20,80]"}
+
+## The Wilcoxon signed-rank test {#sec-7signedrank}
+
+@sec-7paired built the paired $t$-test around this same example, wetland restoration and soil moisture, with a full 20-plot dataset, and drew the design in @fig-7paireddesign. The same plots are measured before and after, so each plot contributes one difference. Let's run the same design on a separate, smaller study of 12 plots, and this time check whether we should trust the result before reporting it. The data in this example are invented. The section runs the paired $t$-test, checks its assumption, and then runs two nonparametric tests on the same plots, the Wilcoxon signed-rank test and the sign test.
+
+```{r}
+before <- c(20, 15, 22, 18, 16, 24, 19, 14, 21, 17, 25, 20)
+after  <- c(26, 21, 21, 22, 23, 23, 18, 22, 21, 17, 25, 23)
+differences <- after - before
+
+knitr::kable(
+  data.frame(Plot = 1:12, Before = before, After = after, Difference = differences),
+  caption = "Soil moisture (%) before and after restoration, 12 plots."
+)
+```
+
+**Step 1: run the paired $t$-test, the way @sec-7paired taught it.**
+
+```{r}
+t_out <- t.test(differences, mu = 0)
+t_tidy <- broom::tidy(t_out) |>
+  mutate(estimate = round(estimate, 2), statistic = round(statistic, 2), p.value = fmt_p(p.value))
+
+knitr::kable(
+  t_tidy[, c("estimate", "statistic", "parameter", "p.value")],
+  col.names = c("Mean difference", "t", "df", "p"),
+  caption = "Paired t-test: soil moisture before vs. after restoration."
+)
+```
+
+$t(11) = 2.57$, $p = 0.026$, a significant result. Restoration looks like it increased soil moisture.
+
+**Step 2: wait, we forgot to check the assumption.** The check belongs before the test, so that the result can't influence which test you choose.
+
+```{r}
+#| label: fig-7wilcoxon-hist
+#| fig-cap: "Change in soil moisture per plot. Three plots showed no change, and the positive changes stretch much further than the negative ones. A paired t-test assumes a symmetric, bell-shaped pattern."
+#| fig-alt: "Histogram of the change in soil moisture for 12 plots. Three plots changed by minus 1 point and three by 0; the other six changed by 3, 4, 6, 6, 7 and 8 points, so the positive side stretches much further than the negative side."
+
+ggplot(tibble(differences = differences), aes(x = differences)) +
+  geom_histogram(binwidth = 1, color = "white", fill = "#008cff", boundary = -0.5) +
+  scale_x_continuous(breaks = -1:8) +
+  labs(x = "Change in soil moisture (percentage points)", y = "Number of plots")
+```
+
+```{r}
+sh_out <- shapiro.test(differences)
+
+knitr::kable(
+  data.frame(Statistic = round(unname(sh_out$statistic), 2), `p` = fmt_p(sh_out$p.value), check.names = FALSE),
+  caption = "Shapiro-Wilk normality test on the differences."
+)
+```
+
+The Shapiro-Wilk test (@sec-6assumptions) has the null hypothesis that the data came from a normal distribution. Here $p = 0.039$, below 0.05, so the test rejects normality for the differences and agrees with the picture. Three plots didn't change at all, three dropped slightly, and the rest rose by 3 to 8 points. That is not symmetric, let alone normal. The $t$-test's "significant" result depends on an assumption the data don't meet, so we turn to the Wilcoxon signed-rank test.
+
+**The question.** Did soil moisture systematically change after restoration, or is any change we see just plot-to-plot noise?
+
+-   **Null ($H_0$):** the median difference is 0, so positive and negative ranks balance.
+-   **Alternative ($H_a$):** the median difference is not 0.
+
+**How it works.** The test works as in @sec-6signedrank, with 0 as the reference value. It ranks the *absolute* differences from smallest to largest, then adds up the ranks of the positive differences to get $V$. If soil moisture really increased at most plots, the larger ranks should belong mostly to positive differences. Because the test uses ranks, the plot that rose by 8 points gets the top rank, 9, and it would get the same rank if it had risen by 30. The top rank is 9 instead of 12 because the three plots with no change drop out of the test, as explained below.
+
+**Its assumption.** The Wilcoxon signed-rank test does not require normality, but it assumes the differences come from a symmetric distribution around their median. That's a milder assumption than normality (symmetric-but-not-normal distributions are common), but our histogram above strains it: the positive side stretches to 8, the negative side barely reaches -1. We'll run the test anyway, because the 8-point plot counts only as the top rank. We will note the problem when we interpret the result.
+
+```{r}
+#| echo: true
+#| eval: false
+wilcox.test(differences, mu = 0)
+```
+
+```{r}
+wilcox_out <- wilcox.test(differences, mu = 0)
+wilcox_tidy <- broom::tidy(wilcox_out) |>
+  mutate(statistic = round(statistic, 1), p.value = fmt_p(p.value))
+
+knitr::kable(
+  wilcox_tidy[, c("statistic", "p.value")],
+  col.names = c("Statistic (V)", "p"),
+  caption = "Wilcoxon signed-rank test on restoration soil-moisture differences."
+)
+```
+
+The three plots with no change drop out of the test. A zero difference can't be ranked as positive or negative, so the signed-rank test runs on the remaining 9 plots instead of all 12. The rank test already ignores the exact size of each change and keeps only its order, and dropping the zeros means it also works with less data than the $t$-test. The zeros and the tied differences (two plots at $+6$, three at $-1$) also keep R from using the exact null distribution, so R uses a normal approximation instead. The exact null distribution is built below, after we calculate $V$. The normal approximation replaces it with a normal curve that has the same mean and SD.
+
+**How $V$ is calculated.** Drop the zero differences, take the absolute value of what's left, rank those absolute values from smallest to largest (tied absolute values share the average of their ranks), then sum the ranks belonging to the *positive* differences. For example, the three differences of $-1$ all have absolute value 1 and would take ranks 1, 2 and 3, so each gets rank 2. The two differences of $+6$ would take ranks 6 and 7, so each gets 6.5. That sum is $V$.
+
+```{r}
+nonzero_diffs <- differences[differences != 0]
+abs_diffs <- abs(nonzero_diffs)
+ranks_abs <- rank(abs_diffs)
+sign_nz <- ifelse(nonzero_diffs > 0, "+", "-")
+
+knitr::kable(
+  data.frame(Difference = nonzero_diffs, `Abs. difference` = abs_diffs,
+             Rank = ranks_abs, Sign = sign_nz, check.names = FALSE),
+  caption = "Ranking the nonzero restoration differences to calculate V."
+)
+```
+
+$V$ is the sum of the ranks where Sign is "+": $6.5+6.5+5+8+9+4 = 39$, matching the table R gave us above.
+
+**The null distribution of $V$.** It is built as in @sec-6signedrank. With $n = 9$ nonzero differences there are $2^9 = 512$ equally likely sign patterns, and listing the $V$ for each one gives the exact null distribution in @fig-7wilcoxon-null.
+
+```{r}
+#| label: fig-7wilcoxon-null
+#| fig-cap: "Exact null distribution of the Wilcoxon signed-rank statistic V, from all 512 equally likely sign patterns of the 9 nonzero ranked differences. Shaded regions mark the two-tailed 5% rejection region. Our observed V = 39 falls just short of the upper critical value, 40, outside the rejection region."
+#| fig-alt: "Histogram of the 512 values of V from every possible sign pattern, roughly bell-shaped and centered near 22. Bars at or below 5 and at or above 40 are shaded red, with red vertical lines labeled lower crit equals 5 and upper crit equals 40, each solid up to the top of the bars beside it and thin dashed above. A lime-green dotted line marks the observed V of 39, just to the left of the upper critical line."
+
+exact_V <- apply(expand.grid(rep(list(0:1), length(ranks_abs))), 1,
+                 function(s) sum(ranks_abs[s == 1]))   # all 2^9 sign patterns
+obs_V <- as.numeric(wilcox_out$statistic)
+p_exact_V <- 2 * mean(exact_V >= obs_V)
+null_hist(exact_V, exact_V, obs_V, "V", "V (sum of positive ranks)",
+          ylab = "Number of sign patterns (out of 512)")
+```
+
+Our observed $V=39$ falls just short of the upper critical value, 40, so it is not in the 5% region. $V$ can only take certain values, so the boundary can't fall exactly at 2.5%. A $V$ of 39 or more comes from just over 2.5% of the 512 patterns, which puts the exact two-tailed $p$ at `r sprintf("%.3f", p_exact_V)`. The result is not significant, though it is close to the cutoff. R's normal-approximation $p$-value, `r sprintf("%.3f", wilcox_out$p.value)`, differs slightly from the exact figure.
+
+**So far.** $t$-test $p=0.026$ (significant), signed-rank test $p = 0.057$ (not significant). The two tests reach different verdicts on the same 12 plots because the $t$-test's numerator and denominator both used the exact magnitudes the signed-rank test ignores. In the $t$-test, the increases of 3 to 8 points count at their full size.
+
+**The sign test.** The **sign test** looks only at whether each difference is positive or negative. It is an even simpler nonparametric option than the signed-rank test, and it asks whether pluses outnumber minuses more than chance would suggest. The sign test makes no assumption about the distribution of the differences, not even symmetry. Its only assumption is the one every test in this book shares, independent observations from a sound study design (see @sec-6assumptions).
+
+We already flagged the symmetry assumption as shaky for these data, so the sign test avoids the one assumption the signed-rank test still needed. Assuming less costs power, though, because the sign test throws away the size of every difference, so it is usually a last resort.
+
+The sign test uses the binomial distribution (@sec-3binomial). `binom.test(6, 9, p = 0.5)` asks how often chance alone would give 6 or more increases out of 9, or 3 or fewer (the same distance from 4.5 in the other direction, because the test is two-tailed), if each plot were equally likely to go up or go down ($\theta = 0.5$, the binomial success probability).
+
+```{r}
+#| echo: true
+#| eval: false
+binom.test(6, 9, p = 0.5)
+```
+
+```{r}
+n_pos <- sum(differences > 0)
+n_nonzero <- sum(differences != 0)
+sign_test <- binom.test(n_pos, n_nonzero, p = 0.5)
+
+knitr::kable(
+  data.frame(`Plots increased` = n_pos, `Plots total` = n_nonzero,
+             `p` = fmt_p(sign_test$p.value), check.names = FALSE),
+  caption = "Sign test on restoration soil-moisture differences."
+)
+```
+
+Six of the 9 nonzero plots increased, and $p = 0.508$ is far from significant.
+
+**The full picture.** The three tests reach different verdicts on the same 12 plots, and each uses less of the data than the one before it (@tbl-7rankthreetests).
+
+|                        | Paired $t$-test                | Wilcoxon signed-rank                     | Sign test         |
+|:-----------------------|:-------------------------------|:-----------------------------------------|:------------------|
+| What it uses           | Full size of each difference   | Ranks of the nonzero differences         | Direction only    |
+| Plots used             | 12                             | 9                                        | 9                 |
+| Assumption about shape | Differences roughly normal     | Differences symmetric around their median | None             |
+| Result                 | $t(11) = 2.57$                 | $V = 39$                                 | 6 of 9 increased  |
+| $p$                    | 0.026                           | 0.057                                     | 0.508              |
+
+: Three tests on the same 12 restoration plots. {#tbl-7rankthreetests}
+
+The $t$-test's $p$-value, the smallest of the three, is trustworthy only if the differences are roughly normal, and these are not.
+
+@tbl-6card-signedrank in @sec-6signedrank summarizes the Wilcoxon signed-rank test for both one-sample and paired data.
+
+## The independent-samples $t$-test {#sec-7indep}
+
+The independent-samples $t$-test is for this chapter's second design.
+
+A **between-subjects** design has different units in each condition, and each unit is measured once. The independent-samples $t$-test is the $t$-test for this design. In the example below, two groups of 5 sites make 10 units in total, none of them paired. Without repeated measures on the same unit, there's no meaningful way to subtract scores between conditions the way the paired $t$-test does.
+
+The numerator is the mean difference between groups, as in the other two tests. The denominator differs from the paired case, because now we need a single estimate of variability built from two separate samples instead of one.
+
+A natural first guess is to average the two groups' standard errors. Here $SE_A = s_A/\sqrt{n_A}$ is the standard error of Group A's mean, and $SE_B$ is the same for Group B.
+
+$$t = \frac{\bar{x}_A-\bar{x}_B}{\left(\dfrac{SE_A+SE_B}{2}\right)}$$
+
+That average understates how much a difference between two means varies. The standard error of a difference between two independent means is $\sqrt{SE_A^2 + SE_B^2}$, because variances add when two independent quantities are subtracted. This is always larger than the average of the two SEs. The pooled independent-samples $t$-test also assumes the two populations share one variance. Both samples estimate that shared variance, so the test combines them, which gives a better estimate, with more degrees of freedom, than either group alone. The **pooled variance**, $s_p^2$, is that combined estimate, a weighted average of the two sample variances, $s_A^2$ and $s_B^2$, with each weighted by its degrees of freedom (the weighted mean, @sec-1weighted). The **pooled standard deviation**, $s_p$, is its square root. Putting $s_p^2$ in place of each group's variance in $\sqrt{SE_A^2 + SE_B^2}$ gives $\sqrt{s_p^2/n_A + s_p^2/n_B} = s_p\sqrt{1/n_A + 1/n_B}$, the denominator below:
+
+$$t = \frac{\bar{x}_A-\bar{x}_B}{s_p\sqrt{\dfrac{1}{n_A}+\dfrac{1}{n_B}}}$$
+
+where (note $s_A^2$ and $s_B^2$ here are variances, not standard deviations)
+
+$$s_p = \sqrt{\frac{(n_A-1)s_A^2 + (n_B-1)s_B^2}{n_A+n_B-2}}$$
+
+The pooled test has $df = n_A + n_B - 2$, one degree of freedom used for each group's mean. With two groups of 5, that is $df = 8$, the 8 in $t(8)$ below.
+
+The pooled test adds two test-specific assumptions: the outcome is approximately normal within each group, and the two groups have similar variances. When the spreads clearly differ, use Welch's version [@Welch1947] instead, which does not pool the variances.
+
+@tbl-7pooled-welch compares the pooled test with Welch's version.
+
+| | Pooled | Welch's |
+|---|---|---|
+| Assumes similar spread in both groups? | Yes | No |
+| Standard error (denominator) | $s_p\sqrt{1/n_A + 1/n_B}$, from one combined $s_p$ | $\sqrt{SE_A^2 + SE_B^2}$, from each group's own SD |
+| $df$ | $n_A + n_B - 2$ | Estimated by software, usually not a whole number |
+| Where it appears | The formula in this chapter, and `t.test(a, b, var.equal = TRUE)` | R's `t.test()` default |
+
+: Pooled and Welch's independent-samples $t$-tests. {#tbl-7pooled-welch}
+
+The worked example compares bird species at ten field-edge sites. Five sites had their hedgerow removed (Group A), and five kept an intact hedgerow (Group B). At each site, one 10-minute point count recorded the number of bird species seen or heard. The counts are invented.
+
+-   **Null ($H_0$):** hedgerows make no difference to the mean number of bird species, $\mu_A = \mu_B$.
+-   **Alternative ($H_a$):** the mean number of species differs, $\mu_A \neq \mu_B$.
+
+The code below follows the formula step by step in R, then checks it against `t.test()`.
+
+```{r, echo=TRUE }
+
+## By "hand" using R
+# Bird species per point count
+a <- c(1,2,3,4,5) # Group A, hedgerow removed
+b <- c(3,5,4,7,9) # Group B, hedgerow intact
+n_a <- length(a) # sample size for A
+n_b <- length(b) # sample size for B
+
+mean_difference <- mean(a)-mean(b) # compute mean difference
+
+variance_a <- var(a) # compute variance for A
+variance_b <- var(b) # compute variance for B
+
+# Compute top part and bottom part of sp formula
+
+sp_numerator <- (n_a - 1) * variance_a + (n_b - 1) * variance_b
+sp_denominator <- n_a + n_b - 2
+sp <- sqrt(sp_numerator/sp_denominator) # compute sp
+
+
+# compute t following the formula
+
+t <- mean_difference / (sp * sqrt(1/n_a + 1/n_b))
+```
+
+Group A's counts (1, 2, 3, 4, 5) have mean 3.0 and variance 2.5. Group B's counts (3, 5, 4, 7, 9) have mean 5.6 and variance 5.8. The pooled variance, the standard error of the difference, and $t$ follow:
+
+$$\begin{aligned}
+s_p^2 &= (4 \times 2.5 + 4 \times 5.8)/8 = 4.15 \\[1.2ex]
+s_p &= \sqrt{4.15} = 2.04 \\[1.2ex]
+SE &= 2.04\sqrt{1/5 + 1/5} = 1.29 \\[1.2ex]
+t &= (3.0 - 5.6)/1.29 = -2.02
+\end{aligned}$$
+
+```{r}
+#| echo: true
+#| eval: false
+t.test(a, b, var.equal = TRUE)
+```
+
+```{r}
+indep_out <- t.test(a, b, var.equal = TRUE)
+indep_tidy <- broom::tidy(indep_out) |>
+  mutate(estimate = round(estimate, 2), statistic = round(statistic, 2),
+         conf.low = round(conf.low, 2), conf.high = round(conf.high, 2),
+         p.value = fmt_p(p.value))
+
+knitr::kable(
+  indep_tidy[, c("estimate", "statistic", "parameter", "p.value", "conf.low", "conf.high")],
+  col.names = c("Mean difference", "t", "df", "p", "95% CI lower", "95% CI upper"),
+  caption = "Independent-samples t-test (pooled) on bird species, Group A minus Group B."
+)
+
+se_diff  <- sp * sqrt(1/n_a + 1/n_b)
+tcrit_8  <- qt(0.975, df = n_a + n_b - 2)
+d_indep  <- mean_difference / sp
+```
+
+The $t$ computed from the formula is $`r sprintf("%.2f", t)`$, and the $t$ from `t.test()` in the table matches it. R also reports $df = `r indep_out$parameter`$, $p `r fmt_p_eq(indep_out$p.value)`$, and the 95% confidence interval for the difference. The $p$-value is above 0.05, so we fail to reject $H_0$.
+
+@tbl-7sign-order shows that reversing the order of subtraction flips the sign of the difference and of $t$ and leaves $p$ unchanged.
+
+| Group 1 $-$ Group 2 | Difference in means | $t$ | Reads as |
+|-----------------|-------------|----|---------------------------|
+| A $-$ B (removed minus intact) | $`r sprintf("%.1f", mean(a))` - `r sprintf("%.1f", mean(b))` = `r sprintf("%.1f", mean_difference)`$ | $`r sprintf("%.2f", t)`$ | Sites without a hedgerow averaged fewer species |
+| B $-$ A (intact minus removed) | $`r sprintf("%.1f", mean(b))` - `r sprintf("%.1f", mean(a))` = +`r sprintf("%.1f", -mean_difference)`$ | $+`r sprintf("%.2f", -t)`$ | Sites with a hedgerow averaged more species |
+
+: The bird species data subtracted in each order. {#tbl-7sign-order}
+
+**Confidence interval.** The recipe is the same as before, the estimate plus or minus $t_{crit}$ times its standard error. The estimate is $\bar{x}_A - \bar{x}_B$, and its standard error, $SE_\text{diff} = s_p\sqrt{1/n_A + 1/n_B}$, is the denominator of the $t$ just computed. With $t_{crit}$ from the $t$ distribution with $df = `r n_a + n_b - 2`$:
+
+$$(\bar{x}_A - \bar{x}_B) \pm t_{crit} \cdot SE_\text{diff} = `r sprintf("%.2f", mean_difference)` \pm `r sprintf("%.2f", tcrit_8)` \times `r sprintf("%.2f", se_diff)` = [`r sprintf("%.2f", indep_out$conf.int[1])`, `r sprintf("%.2f", indep_out$conf.int[2])`]$$
+
+This is the interval R reports in the table above. It is the 95% CI for the effect, the mean difference in bird species between the two groups.
+
+Cohen's $d$ for two independent groups divides the mean difference by the pooled standard deviation, $\text{Cohen's } d = (\bar{x}_A - \bar{x}_B)/s_p$. Here $s_p = 2.04$, so Cohen's $d = -2.6/2.04 = -1.28$. Sites without a hedgerow averaged 1.28 pooled standard deviations fewer bird species than sites with one.
+
+@tbl-7card-indep summarizes the independent-samples $t$-test.
+
++:---------------+:-------------------------------------------------------------------------------+
+| Purpose        | Do two separate groups differ on average?                                      |
+|                |                                                                                |
+|                | Different units in each group                                                  |
++----------------+--------------------------------------------------------------------------------+
+| Hypotheses     | $H_0: \mu_A = \mu_B$                                                           |
+|                |                                                                                |
+|                | $H_a: \mu_A \neq \mu_B$                                                        |
++----------------+--------------------------------------------------------------------------------+
+| Assumptions    | Approximately normal within each group                                         |
+|                |                                                                                |
+|                | Similar spread in both groups (pooled version)                                 |
+|                |                                                                                |
+|                | When the spreads clearly differ, use Welch's version                           |
++----------------+--------------------------------------------------------------------------------+
+| Test statistic | $t = \dfrac{\bar{x}_A - \bar{x}_B}{s_p\sqrt{\dfrac{1}{n_A} + \dfrac{1}{n_B}}}$ |
+|                |                                                                                |
+|                | $s_p = \sqrt{\dfrac{(n_A-1)s_A^2 + (n_B-1)s_B^2}{n_A+n_B-2}}$                  |
+|                |                                                                                |
+|                | $df = n_A + n_B - 2$                                                           |
++----------------+--------------------------------------------------------------------------------+
+| Report         | $\bar{x}_A - \bar{x}_B$ and 95% CI                                             |
+|                |                                                                                |
+|                | $t(df)$ and $p$                                                                |
+|                |                                                                                |
+|                | Optionally, Cohen's $d = (\bar{x}_A - \bar{x}_B)/s_p$                          |
++----------------+--------------------------------------------------------------------------------+
+
+: Summary of the independent-samples $t$-test. {#tbl-7card-indep tbl-colwidths="[20,80]"}
+
+@tbl-7three-tests sets the three forms side by side. Each one divides an effect by its standard error. The design decides what counts as the effect and how its standard error is estimated.
+
+| | One-sample | Paired | Independent-samples |
+|---|---|---|---|
+| Design | One sample against a reference value | The same units measured twice | Two separate groups |
+| Effect (numerator, and center of the 95% CI) | $\bar{x} - \mu_0$ | $\bar{d}$ | $\bar{x}_A - \bar{x}_B$ |
+| Standard error (denominator) | $s/\sqrt{n}$ | $s_d/\sqrt{n}$ | $s_p\sqrt{1/n_A + 1/n_B}$ |
+| $df$ | $n - 1$ | $n - 1$ ($n$ = number of pairs) | $n_A + n_B - 2$ |
+| Rejects $H_0$ (two-tailed, $\alpha = 0.05$) when | $\mu_0$ is outside the 95% CI | 0 is outside the 95% CI | 0 is outside the 95% CI |
+| R call | `t.test(x, mu = 50)` | `t.test(after, before, paired = TRUE)` | `t.test(a, b, var.equal = TRUE)` |
+
+: The three $t$-tests compared. {#tbl-7three-tests}
+
+::: {.callout-important title="Results reporting: t-tests"}
+Both forms report the same things in the same order. Each write-up gives the effect and its direction in plain language, the test statistic with its df, $p$, and the 95% CI for the effect. A write-up can add Cohen's $d$, as the independent-samples example does.
+
+Paired, where the effect is the mean *difference* score:
+
+> Soil moisture increased by `r sprintf("%.2f", full20_out$estimate)` percentage points after restoration, $t(19) = `r sprintf("%.2f", full20_out$statistic)`$, $p `r fmt_p_eq(full20_out$p.value)`$, 95% CI [`r sprintf("%.2f", full20_out$conf.int[1])`, `r sprintf("%.2f", full20_out$conf.int[2])`] percentage points.
+
+Independent-samples, where the effect is the difference between two group means:
+
+> Bird species richness did not differ significantly between sites without a hedgerow and sites with one, mean difference $`r sprintf("%.2f", mean_difference)`$ species, $t(8) = `r sprintf("%.2f", indep_out$statistic)`$, $p `r fmt_p_eq(indep_out$p.value)`$, 95% CI [`r sprintf("%.2f", indep_out$conf.int[1])`, `r sprintf("%.2f", indep_out$conf.int[2])`] species, Cohen's $d = `r sprintf("%.2f", d_indep)`$.
+
+Note the paired write-up never mentions the before and after means separately. The difference score *is* the unit of analysis, so that single number plus its CI is the whole result.
+:::
+
+## The Mann-Whitney-Wilcoxon test {#sec-7mww}
+
+The same check applies to the independent-samples $t$-test. Many cities are replacing orange sodium streetlights with white LED lights, and ecologists want to know whether the switch changes how much bats use lit areas. Researchers placed acoustic detectors at 8 sites under sodium lights and 8 sites under LED lights and counted bat passes per night, the number of times a bat flew past the detector. The data in this example are invented. @fig-7mwwdesign gives the design.
+
+```{r}
+#| label: fig-7mwwdesign
+#| fig-cap: "An independent-groups design. Unlike the paired design earlier in this chapter, the two boxes hold different sites, so there is nothing to subtract within a unit."
+#| fig-alt: "Study design schematic. IV: streetlight type, categorical. Two boxes labeled Sodium and LED, each with n = 8 sites. DV: bat activity, passes per night, a count."
+#| fig-asp: 0.34
+#| out-width: "100%"
+
+design_groups("Streetlight type (categorical)", c("Sodium", "LED"),
+              8, "sites", "Bat activity (passes per night)",
+              "Do the two groups differ by more than chance?")
+```
+
+```{r}
+sodium <- c(21, 16, 22, 16, 17, 16, 17, 34)
+led    <- c(17, 18, 18, 12, 11, 11, 11, 10)
+
+knitr::kable(
+  data.frame(Site = 1:8, Sodium = sodium, LED = led),
+  caption = "Bat passes per night at sites under sodium and LED streetlights."
+)
+```
+
+**Step 1: run the $t$-test, the way @sec-7indep taught it.**
+
+```{r}
+t_out <- t.test(sodium, led, var.equal = TRUE)
+t_tidy <- broom::tidy(t_out) |>
+  mutate(estimate = round(estimate, 2), statistic = round(statistic, 2), p.value = fmt_p(p.value))
+
+knitr::kable(
+  t_tidy[, c("estimate", "statistic", "parameter", "p.value")],
+  col.names = c("Mean difference", "t", "df", "p"),
+  caption = "Independent-samples t-test: sodium vs. LED bat activity."
+)
+```
+
+$t(14) = 2.54$, $p = 0.024$, a significant result. Bat activity looks higher under sodium lights.
+
+**Step 2: wait, we forgot to check the assumptions.** The check belongs before the test, so that the result can't influence which test you choose (@sec-6assumptions).
+
+```{r}
+#| label: fig-7bats-boxplot
+#| fig-cap: "Bat passes per night by streetlight type. The circled sodium site has an unusually high count, visibly pulling that group's distribution away from a normal, bell-shaped one."
+#| fig-alt: "Box plots of bat passes per night for 8 sodium and 8 LED sites, with each site drawn as a point. Sodium sites mostly fall between 16 and 22, with one site at 34 circled in red far above the rest. LED sites fall between 10 and 18."
+
+plot_df <- tibble(
+  Group = rep(c("Sodium", "LED"), each = 8),
+  Passes = c(sodium, led)
+) |>
+  mutate(GroupNum = ifelse(Group == "Sodium", 1, 2),
+         x_jit = GroupNum + runif(n(), -0.08, 0.08))
+
+outlier_row <- plot_df |> filter(Passes == max(Passes))
+
+ggplot(plot_df, aes(x = x_jit, y = Passes)) +
+  geom_boxplot(aes(x = GroupNum, group = Group), outlier.shape = NA, width = 0.5, fill = "grey90") +
+  geom_point(size = 2.5) +
+  geom_point(data = outlier_row, shape = 21, size = 9, color = "#b22222", stroke = 1.3) +
+  scale_x_continuous(breaks = c(1, 2), labels = c("Sodium", "LED"), limits = c(0.6, 2.4)) +
+  labs(y = "Bat passes per night", x = NULL)
+```
+
+The circled site has 34 passes, 12 more than any other site in either group. We don't just throw away outliers, since the site may be near a hedgerow or tree line that bats follow at night. But it does make the sodium group far from normal:
+
+```{r}
+sh_sodium <- shapiro.test(sodium)
+sh_led    <- shapiro.test(led)
+
+knitr::kable(
+  data.frame(
+    Group = c("Sodium", "LED"),
+    Statistic = round(c(sh_sodium$statistic, sh_led$statistic), 2),
+    `p` = c(fmt_p(sh_sodium$p.value), fmt_p(sh_led$p.value)),
+    check.names = FALSE
+  ),
+  caption = "Shapiro-Wilk normality test, by group."
+)
+```
+
+Both groups fail the Shapiro-Wilk test, sodium with $p = 0.002$ and LED with $p = 0.015$. The $t$-test's "significant" result depends on an assumption the data don't meet. The Mann-Whitney-Wilcoxon test is designed for this situation.
+
+**The question.** Does bat activity differ between sites under sodium and LED lights, or is the difference we see consistent with random site-to-site variation?
+
+-   **Null ($H_0$):** bat activity has the same distribution at sodium and LED sites, so ranks are well mixed between the groups.
+-   **Alternative ($H_a$):** bat activity tends to rank higher at one type of site than the other.
+
+**How it works, conceptually.** The signed-rank test ranked the absolute differences within one set of paired differences. Independent groups have no pairs to subtract, so the Mann-Whitney-Wilcoxon test pools the raw values from both groups, ranks them from smallest to largest, then compares the sum of ranks in Group A to the sum of ranks in Group B. If the groups don't differ, their ranks should be well mixed. If one group tends to have higher values, its ranks should be higher too. The outlier site gets the highest rank, 16, whether it had 23 passes or 34. Its size enters the $t$-test through both the mean and the standard deviation, but the Mann-Whitney-Wilcoxon test uses only its rank.
+
+**Its assumption.** The Mann-Whitney-Wilcoxon test assumes both groups' population distributions have the same shape. It does not require normality. Distributions with the same shape also have equal variances, but equal variances alone do not meet the assumption, because two distributions can share a variance and differ in shape. If the two groups have differently shaped distributions (say, one skewed and one symmetric), the test still runs. A significant result could then come from a difference in center (location), in shape, or both, so it no longer tells you only that the medians differ.
+
+Our two groups don't quite share a shape. The sodium group is strongly right-skewed, mostly because of the one 34-pass site, while the LED group is only mildly skewed. So read a result from this test as "bat activity tends to be higher in one group," not strictly as a difference in medians.
+
+```{r}
+#| echo: true
+#| eval: false
+wilcox.test(sodium, led)
+```
+
+```{r}
+mww_out <- wilcox.test(sodium, led)
+mww_tidy <- broom::tidy(mww_out) |>
+  mutate(statistic = round(statistic, 1), p.value = fmt_p(p.value))
+
+knitr::kable(
+  mww_tidy[, c("statistic", "p.value")],
+  col.names = c("Statistic (U)", "p"),
+  caption = "Mann-Whitney-Wilcoxon test: sodium vs. LED bat activity."
+)
+```
+
+R labels this statistic $W$. It is the same number as the Mann-Whitney $U$, and this chapter calls it $U$. The pooled counts include ties (three sites each at 11, 16 and 17, and two at 18), so R again uses a normal approximation instead of the exact null distribution.
+
+**How $U$ is calculated.** Pool all 16 counts, rank them from smallest to largest (tied counts share the average of their ranks), then add up the ranks belonging to the sodium group. Subtract $n_A(n_A+1)/2$, the smallest rank sum 8 sites could have ($1+2+\cdots+8 = 36$). The result is $U$.
+
+```{r}
+pooled       <- c(sodium, led)
+ranks_pooled <- rank(pooled)
+n_a <- length(sodium)
+N   <- length(pooled)
+ord <- order(pooled)
+
+knitr::kable(
+  data.frame(Passes = pooled[ord], Group = rep(c("Sodium", "LED"), each = n_a)[ord],
+             Rank = ranks_pooled[ord]),
+  caption = "Ranking the pooled bat counts to calculate U."
+)
+```
+
+$$\begin{aligned}
+\text{Sodium rank sum} &= 14+7+15+7+10+7+10+16 = 86 \\
+U &= 86 - n_A(n_A+1)/2 = 86 - 36 = 50
+\end{aligned}$$
+
+This matches the table R gave us above.
+
+**How the null distribution of $U$ is built.** Under $H_0$, both groups are draws from the same population. Once you pool and rank all $N = n_A + n_B = 16$ values, chance alone decides which ranks end up in the sodium group, so each of the $\binom{16}{8} = 12{,}870$ ways of splitting the 16 ranks into two groups of 8 is equally likely. ($\binom{16}{8}$, read "16 choose 8", counts the ways to pick 8 items out of 16.) No new sites are measured. Each split gives one $U$, the value our data would have produced if group labels had nothing to do with bat activity. Listing the $U$ for all 12,870 splits gives the exact null distribution of $U$, shown in @fig-7mww-null.
+
+```{r}
+#| label: fig-7mww-null
+#| fig-cap: "Exact null distribution of the Mann-Whitney U statistic, from all 12,870 equally likely ways to split the 16 pooled, ranked counts of bat passes into two groups of 8. Shaded regions mark the two-tailed 5% rejection region. Our observed U = 50 falls just short of the upper critical value, 50.5, outside the rejection region."
+#| fig-alt: "Histogram of the 12,870 values of U from every possible split, roughly bell-shaped and centered at 32. Bars at or below 13.5 and at or above 50.5 are shaded red, with red vertical lines labeled lower crit and upper crit, each solid up to the top of the bars beside it and thin dashed above. A lime-green dotted line marks the observed U of 50, just to the left of the upper critical line."
+
+exact_U <- apply(combn(N, n_a), 2, function(i)
+  sum(ranks_pooled[i]) - n_a * (n_a + 1) / 2)          # all choose(16, 8) splits
+obs_U <- as.numeric(mww_out$statistic)
+p_exact_U <- 2 * mean(exact_U >= obs_U)
+null_hist(exact_U, exact_U, obs_U, "U", "U (Mann-Whitney statistic)",
+          ylab = "Number of splits (out of 12,870)")
+```
+
+Our observed $U=50$ falls just short of the upper critical value, 50.5, so it is not in the 5% region. A $U$ of 50 or more comes from about 2.9% of the 12,870 splits, which puts the exact two-tailed $p$ at `r sprintf("%.3f", p_exact_U)`. The result is not significant, though it is close to the cutoff. R's normal-approximation $p$-value, `r sprintf("%.3f", mww_out$p.value)`, differs slightly from the exact figure.
+
+The test does not need normality because nothing in this distribution assumed a shape for bat activity. The only inputs were our 16 ranks and the rule from $H_0$ that every split is equally likely.
+
+**The full picture.** The $t$-test gave $p = 0.024$, a significant result. The Mann-Whitney-Wilcoxon test on the same 16 sites gave $p = 0.063$, not significant at $\alpha = 0.05$. The $t$-test's $p$-value depends on a normality assumption that both groups fail, so it can't be taken at face value. A violated assumption can push a $p$-value too low or too high, and the $t$-test alone gives no way to tell which. If the data had been roughly normal, the $t$-test would have been the better choice, because it has more power.
+
+@tbl-7card-mww summarizes the Mann-Whitney-Wilcoxon test.
+
++:---------------+:------------------------------------------------------------------------------------+
+| Purpose        | Do two separate groups differ?                                                      |
+|                |                                                                                     |
+|                | Different units in each group, data not normal                                      |
++----------------+-------------------------------------------------------------------------------------+
+| Hypotheses     | $H_0$: both groups have the same distribution (ranks well mixed between the groups) |
+|                |                                                                                     |
+|                | $H_a$: values tend to rank higher in one group than the other                       |
++----------------+-------------------------------------------------------------------------------------+
+| Assumptions    | Both groups' distributions have the same shape (normality not required)             |
++----------------+-------------------------------------------------------------------------------------+
+| Test statistic | Rank all values from both groups together                                           |
+|                |                                                                                     |
+|                | $U$ = sum of Group A's ranks $- \, n_A(n_A+1)/2$                                    |
+|                |                                                                                     |
+|                | R labels it $W$                                                                     |
++----------------+-------------------------------------------------------------------------------------+
+| Report         | Direction and each group's median                                                   |
+|                |                                                                                     |
+|                | $U$ and $p$                                                                         |
++----------------+-------------------------------------------------------------------------------------+
+
+: Summary of the Mann-Whitney-Wilcoxon test. {#tbl-7card-mww tbl-colwidths="[20,80]"}
+
+@tbl-7choose collects the rank-based tests by the kind of data and design each one handles.
+
+| Outcome              | Design                                              | Parametric test     | Rank-based test |
+|:--------|:---------------------|:---------|:----------------------|
+| Continuous           | One group vs. a reference, or paired (before/after) | One-sample or paired $t$-test   | Wilcoxon signed-rank test; sign test if the differences are not symmetric |
+| Continuous           | Two independent groups                              | Independent-samples $t$-test    | Mann-Whitney-Wilcoxon test |
+| Ordinal              | Either design above                                 | None                            | The same rank tests |
+
+: Choosing a rank-based test. {#tbl-7choose tbl-colwidths="[16,30,24,30]"}
+
+::: {.callout-important title="Results reporting: rank-based tests"}
+These tests report differently from a $t$-test. There is no mean difference to quote, because neither of them used the means. Give the test's own statistic, the $p$-value, and a median rather than a mean.
+
+Wilcoxon signed-rank, on the restoration differences:
+
+> Soil moisture did not change significantly after restoration, Wilcoxon signed-rank $V = `r sprintf("%g", wilcox_out$statistic)`$, $p `r fmt_p_eq(wilcox_out$p.value)`$ (median change +`r median(differences)` percentage points across all `r length(differences)` plots; `r n_nonzero` nonzero differences).
+
+Mann-Whitney-Wilcoxon, on the bat activity comparison:
+
+> Bat activity did not differ significantly between sites under sodium and LED streetlights, $U = `r sprintf("%g", mww_out$statistic)`$, $p `r fmt_p_eq(mww_out$p.value)`$ (medians `r median(sodium)` vs. `r median(led)` passes per night).
+
+Report the number of nonzero differences for a signed-rank test, since dropped zeros change the effective sample size.
+:::
+
+## Simulating paired and independent-samples tests
+
+The paired and independent-samples cases behave the same way, because they use the same $t$ calculation on different inputs. A paired test runs a one-sample $t$ on the difference scores. An independent-samples test uses the pooled standard error in the denominator. Simulate either one under $H_0$ and you get the same two pictures: a $t$ distribution centered on zero, and a flat $p$ distribution.
+
+@sec-5simpower simulated 1,000 experiments with a real difference of 2.5 points (two groups of 10, SD 5, so Cohen's $d = 0.5$) and counted how often $p < 0.05$ to estimate power. @fig-7simtrueps shows the 1,000 $p$-values from the same design, with the group means set at 65 and 67.5.
+
+```{r}
+save_ps <- numeric(1000)
+for (i in 1:1000) {
+  condition_A <- rnorm(10, 65, 5)
+  condition_B <- rnorm(10, 67.5, 5)
+  save_ps[i] <- t.test(condition_A, condition_B, var.equal = TRUE)$p.value
+}
+```
+
+```{r}
+#| label: fig-7simtrueps
+#| fig-cap: "1,000 simulated $p$-values ($n = 10$ per group) when there is a true difference."
+#| fig-alt: "Histogram of 1000 simulated p-values from samples of size 10 with a real underlying difference. Unlike the flat null histogram, this one is right-skewed, with the tallest bars near zero and progressively shorter bars moving toward 1."
+hist_p(save_ps)
+```
+
+With a real difference, the $p$-values pile up near 0, while under $H_0$ in @fig-6flatp they spread evenly from 0 to 1. Here $H_0$ is false, so rejecting it is a correct decision, not a Type I error. The first bar holds the `r sum(save_ps < 0.05)` experiments that rejected $H_0$, and their share of the 1,000, `r round(100 * mean(save_ps < 0.05), 1)`%, estimates the design's power. The exact power for this design, computed from the $t$ distribution, is `r round(100 * power.t.test(n = 10, delta = 2.5, sd = 5, strict = TRUE)$power)`%. The other `r sum(save_ps >= 0.05)` missed a difference that was really there. Each of these is a Type II error (@sec-errors-power). @sec-errors-power showed how a larger sample raises power.
+
+## The chi-square test of independence {#sec-7independence}
+
+@sec-6gof used the chi-square distribution to compare the counts of one categorical variable with a stated pattern. The **chi-square test of independence** asks whether two categorical variables measured on the same units are related. Suppose researchers classify 150 city blocks by land use and by whether each block's peak summer surface temperature, measured from satellite images, topped 40°C. The data in this example are invented. Every block falls into exactly one cell of @fig-7indepdesign. A **cell** is one combination of categories in the table, here one land use with one temperature outcome.
+
+```{r}
+#| label: fig-7indepdesign
+#| fig-cap: "A test-of-independence design. Two categorical variables are crossed, and each cell holds the count of blocks that fell into that combination."
+#| fig-alt: "Study design schematic. Variables: land use with three levels crossed with whether the block topped 40°C. A three by two table of counts totaling 150 city blocks."
+#| fig-asp: 0.42
+#| out-width: "100%"
+
+p_indep <- design_contingency("Land use (3) \u00d7 Topped 40\u00b0C (2)",
+                   c("Parkland", "Residential", "Commercial"), c("No", "Yes"),
+                   c(42, 25, 20, 8, 25, 30), "150 city blocks",
+                   "Are the two variables related, or independent?")
+# the template's note says "sites"; the units here are city blocks
+for (i in seq_along(p_indep$layers)) {
+  lab <- p_indep$layers[[i]]$aes_params$label
+  if (is.character(lab))
+    p_indep$layers[[i]]$aes_params$label <- sub("count of sites", "count of blocks", lab)
+}
+p_indep
+```
+
+In that table, nobody assigned anything. The blocks already had their land use and their summer temperatures before the researchers looked, and the cells count how many turned out each way. That makes this an observational design. Each block's temperature has been reduced to a yes or no, so the cells hold counts of blocks rather than temperatures.
+
+```{r}
+tab <- matrix(c(42, 8,
+                 25, 25,
+                 20, 30), nrow = 3, byrow = TRUE,
+              dimnames = list(LandUse = c("Parkland","Residential","Commercial"),
+                               Topped40C = c("No","Yes")))
+
+knitr::kable(tab, caption = "City blocks by land use and whether summer surface temperature topped 40\u00b0C.")
+```
+
+**The question.** Is topping 40°C independent of land use, or are the two related?
+
+-   **Null ($H_0$):** land use and topping 40°C are independent, so every land use has the same rate of blocks topping 40°C.
+-   **Alternative ($H_a$):** land use and topping 40°C are related, so the rate differs between land uses.
+
+```{r}
+#| echo: true
+#| eval: false
+chisq.test(tab)
+```
+
+```{r}
+indep_test <- chisq.test(tab)
+indep_tidy <- broom::tidy(indep_test) |>
+  mutate(statistic = round(statistic, 2), p.value = fmt_p(p.value))
+
+knitr::kable(
+  indep_tidy[, c("statistic", "parameter", "p.value")],
+  col.names = c("Statistic (χ²)", "df", "p"),
+  caption = "Chi-square test of independence."
+)
+```
+
+**Assumption.** Same rule as goodness-of-fit: expected counts should generally be 5 or more in every cell of the table. Unlike the goodness-of-fit test, where expected counts came from a stated proportion (25% per zone), the expected counts here come from the table's own row and column totals. In both chi-square tests, the expected count is the count $H_0$ predicts. In this test $H_0$ is independence. If land use and temperature are unrelated, parkland blocks should make up the same share of the 87 blocks that did not top 40°C as they do of all 150 blocks, which is $\frac{50}{150}$, or one third. That gives an expected count of $87 \times \frac{50}{150} = 29$ for Parkland/No. In general, the expected count for a cell is $\frac{\text{row total} \times \text{column total}}{\text{grand total}}$.
+
+```{r}
+knitr::kable(round(indep_test$expected, 1), caption = "Expected counts under H0 (independence).")
+```
+
+All six expected counts are between 21 and 29, well above the 5-count minimum. This check does not tell us whether the test is significant. It only tells us whether the chi-square approximation is trustworthy here.
+
+**For a table, $\chi^2$ adds one term per cell.** The formula is the same as for goodness-of-fit, $\chi^2 = \sum \frac{(O-E)^2}{E}$, using the observed table and the expected table above.
+
+```{r}
+contrib_tab <- (tab - indep_test$expected)^2 / indep_test$expected
+
+knitr::kable(round(contrib_tab, 2), caption = "Chi-square contribution by cell.")
+```
+
+Summing all six cells gives R's statistic:
+
+$$\chi^2 = 5.83+8.05+0.55+0.76+2.79+3.86 = 21.84.$$
+
+For a test of independence,
+
+$$df = (\text{rows} - 1)(\text{columns} - 1) = (3 - 1)(2 - 1) = 2.$$
+
+With the row and column totals fixed, filling in two cells of the No column determines every other cell. The number of blocks never enters. With $df=2$, the critical value at $\alpha = 0.05$ is `r round(qchisq(.95, 2), 2)`, and our 21.84 is far beyond it. The critical value at $\alpha = 0.001$ is `r round(qchisq(.999, 2), 2)`, and 21.84 is beyond that too, so $p < 0.001$.
+
+**Interpretation.** $\chi^2(2) = 21.84$, $p < 0.001$, so the result is significant. Topping 40°C is not independent of land use. To see how the two variables are related, look at the table. Divide within each row to get the share of blocks that topped 40°C for each land use (@tbl-7heatshare).
+
+| Land use     | Topped 40°C / total | Share |
+|:-------------|--------------------:|------:|
+| Parkland     |              8 / 50 |   16% |
+| Residential  |             25 / 50 |   50% |
+| Commercial   |             30 / 50 |   60% |
+
+: Share of city blocks that topped 40°C, by land use. {#tbl-7heatshare}
+
+Here every land use has 50 blocks, so the raw counts already compare fairly. With unequal row totals they would not, which is why we divide within each row. Residential and commercial blocks topped 40°C three to four times as often as parkland blocks. The test says the two variables are related, but, like correlation, it does not by itself establish that land use *causes* the heat.
+
+@tbl-7card-chiindep summarizes the chi-square test of independence.
+
++:---------------+:------------------------------------------------------------------------------+
+| Purpose        | Are two categorical variables, measured on the same units, related?           |
++----------------+-------------------------------------------------------------------------------+
+| Hypotheses     | $H_0$: the variables are independent (every row has the same rate)            |
+|                |                                                                               |
+|                | $H_a$: they are related                                                       |
++----------------+-------------------------------------------------------------------------------+
+| Assumptions    | Every expected count 5 or more (a pre-check, done before the test)            |
++----------------+-------------------------------------------------------------------------------+
+| Test statistic | $\chi^2 = \sum (O-E)^2/E$                                                     |
+|                |                                                                               |
+|                | $E = \dfrac{\text{row total} \times \text{column total}}{\text{grand total}}$ |
+|                |                                                                               |
+|                | $df = (r-1)(c-1)$, with $r$ rows and $c$ columns                              |
++----------------+-------------------------------------------------------------------------------+
+| Report         | $\chi^2(df)$ and $p$                                                          |
+|                |                                                                               |
+|                | The rate within each row (which category drives it)                           |
++----------------+-------------------------------------------------------------------------------+
+
+: Summary of the chi-square test of independence. {#tbl-7card-chiindep tbl-colwidths="[20,80]"}
+
+::: {.callout-important title="Results reporting: chi-square test of independence"}
+This test reports differently from a $t$-test. There is no mean difference to quote, because the test never uses means. Give the test's own statistic and the $p$-value.
+
+Chi-square, where the counts themselves are the result:
+
+> Whether a city block topped 40°C was not independent of land use, $\chi^2(`r indep_test$parameter`) = `r sprintf("%.2f", indep_test$statistic)`$, $p `r fmt_p_eq(indep_test$p.value)`$. Parkland blocks topped 40°C in `r tab["Parkland", "Yes"]` of `r sum(tab["Parkland", ])` cases, compared with `r tab["Residential", "Yes"]` of `r sum(tab["Residential", ])` residential and `r tab["Commercial", "Yes"]` of `r sum(tab["Commercial", ])` commercial blocks.
+
+Give the counts as well as the statistic, because the counts are what a reader can interpret.
+:::
+
+## Chapter Summary
+
+**Why it matters.** Many environmental field studies compare two conditions, such as before and after a restoration or a treated site against a control. The design picks the test. Whether the two conditions share units decides between a paired and an independent test. Whether the outcome is a measurement or a count decides between a $t$-test (or its rank alternative) and chi-square. @sec-regression returns to continuous outcomes, now with a continuous predictor.
+
+**Core ideas**
+
+-   **All three $t$-tests divide an effect by its standard error.** The one-sample, paired, and independent-samples $t$-tests differ only in how they compute the effect and its standard error. The paired test is the one-sample test from @sec-ttests applied to difference scores.
+-   **Pairing removes between-unit variability.** Each unit serves as its own control, so differences between units drop out of the difference scores. Analyzing paired data as two independent groups gives up that advantage.
+-   **Use Welch's test when the spreads differ.** The pooled independent-samples test assumes the two groups have similar variances. Welch's version does not, and it is R's default.
+-   **The testing logic never changes.** State $H_0$ and $H_a$, compute a statistic, and ask how surprising that statistic would be if $H_0$ were true. Only the statistic and its null distribution differ from test to test.
+-   **Rank-based tests trade power for weaker assumptions.** The Wilcoxon signed-rank and Mann-Whitney-Wilcoxon tests ask the same questions as the one-sample or paired and the independent-samples $t$-tests, but work from ranks instead of raw magnitudes.
+-   **The sign test uses even less of the data.** It looks only at the direction of each difference. On the same restoration data, the $t$-test, signed-rank test, and sign test gave $p$-values of 0.026, 0.057 and 0.508, because each one uses less of the data than the last.
+-   **Nonparametric tests have their own assumptions.** The signed-rank test assumes the differences are symmetric about their median. Mann-Whitney-Wilcoxon assumes the two distributions have the same *shape*, which is not the same as equal variance. State the assumption you are actually making.
+-   **Check assumptions before you run a test.** Choosing the test after seeing its result lets the result decide the test. Both worked examples ran the parametric test first only to show how its $p$-value can mislead when an assumption fails.
+-   **The test of independence handles two categorical variables.** The chi-square test of independence asks whether two categorical variables measured on the same units are related, by comparing each cell's count with the count expected if they were unrelated.

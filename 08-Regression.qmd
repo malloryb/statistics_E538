@@ -10,7 +10,7 @@ set.seed(538)
 fmt_p <- function(p) ifelse(p < .001, "< 0.001", formatC(p, digits = 3, format = "f"))
 fmt_p_eq <- function(p) ifelse(p < .001, "< 0.001", paste("=", formatC(p, digits = 3, format = "f")))
 
-# ANOVA table in the book's style (as in Chapters 8 and 10)
+# ANOVA table in the book's style (as in Chapters 9 and 10)
 anova_kable <- function(fit, caption = NULL) {
   broom::tidy(anova(fit)) |>
     dplyr::mutate(
@@ -53,7 +53,7 @@ Here $y$ is the dependent variable (DV) and $x$ is the predictor, the independen
 A statistical **model** is an equation that describes how the DV changes with a predictor, plus a term for the variation the equation leaves out. A linear equation fit to data is one example. Real data do not fall exactly on a line, and the **error term** $\varepsilon$ is the part of the DV that the population line does not explain. We never observe $\beta_0$, $\beta_1$, or $\varepsilon$ directly, because they describe the population, and we have only a sample.
 
 ::: {.fa26-skip}
-### Computing the best-fit line by hand {#sec-9byhand}
+### Computing the best-fit line by hand {#sec-8byhand}
 
 In practice, we let software find the line with the smallest sum of squared residuals (the least-squares line from @sec-2bestfit), but working through one example by hand shows where that line comes from. We write the intercept and slope calculated from a sample as $b_0$ and $b_1$, to keep them apart from the population values $\beta_0$ and $\beta_1$. Here are the formulas for $b_0$ and $b_1$, calculated straight from the data:
 
@@ -124,10 +124,10 @@ The regression coefficients $\beta_0$ and $\beta_1$ are population parameters.
 
 ## Worked regression example: stream temperature and dissolved oxygen
 
-Warmer water holds less dissolved gas, so ecologists expect dissolved oxygen (DO) to decline as stream temperature rises. This matters for stream health, because low DO can stress or kill fish and invertebrates. @fig-9streamdesign lays out the design.
+Warmer water holds less dissolved gas, so ecologists expect dissolved oxygen (DO) to decline as stream temperature rises. This matters for stream health, because low DO can stress or kill fish and invertebrates. @fig-8streamdesign lays out the design.
 
 ```{r}
-#| label: fig-9streamdesign
+#| label: fig-8streamdesign
 #| fig-cap: "A regression design. Instead of a few groups to sort sites into, every site is somewhere along a continuous range, and every temperature value is treated as its own group. A slope describes how the mean changes across that range."
 #| fig-alt: "Study design schematic. IV: stream temperature, continuous, an arrow running from 10 to 24 degrees Celsius across 30 sites. DV: dissolved oxygen in mg per liter."
 #| fig-asp: 0.34
@@ -143,7 +143,7 @@ Up to now every design put units into groups and asked whether the groups differ
 The 30 sites in this example are invented. We built them from a population line with $\beta_0 = 13.5$ mg/L and $\beta_1 = -0.28$ mg/L per °C, plus random scatter, so here, unlike in a real study, we know the true slope that $b_1$ estimates.
 
 ```{r}
-#| label: fig-9regscatter
+#| label: fig-8regscatter
 #| fig-cap: "Stream temperature and dissolved oxygen at 30 sample sites, with the fitted regression line."
 #| fig-alt: "Scatter plot of dissolved oxygen against stream temperature for 30 sites, with a fitted line sloping down from about 11.7 mg/L at 10 degrees C to about 7 mg/L at 23 degrees C. Points scatter around the line by up to about 4 mg/L."
 
@@ -162,7 +162,7 @@ ggplot(stream_df, aes(x = stream_temp, y = DO)) +
 
 ```
 
-The scatterplot in @fig-9regscatter shows a clear downward trend. Just from the graph, we can guess a couple of things:
+The scatterplot in @fig-8regscatter shows a clear downward trend. Just from the graph, we can guess a couple of things:
 
 -   Pearson's $r$ should be negative, since DO falls as temperature rises. Pearson's $r$ and the slope $b_1$ describe the same line in different ways. $r$ measures how closely the points follow a straight line, on a scale from $-1$ to $1$ with no units. $b_1$ measures how much $y$ changes for each one-unit change in $x$, in the units of the data (here mg/L per °C).
 
@@ -186,7 +186,7 @@ In R, this is a single line of code:
 fit <- lm(DO ~ stream_temp, data = stream_df)
 ```
 
-In @fig-9regresidviz, each red vertical segment is one site's residual, the distance from its observed DO to the line. The fitted line is the line that makes the sum of those squared residuals as small as possible.
+In @fig-8regresidviz, each red vertical segment is one site's residual, the distance from its observed DO to the line. The fitted line is the line that makes the sum of those squared residuals as small as possible.
 
 ```{r 10fit}
 fit <- lm(DO ~ stream_temp, data = stream_df)
@@ -195,7 +195,7 @@ fit_glance <- glance(fit)
 ```
 
 ```{r}
-#| label: fig-9regresidviz
+#| label: fig-8regresidviz
 #| fig-cap: "Stream temperature and dissolved oxygen with the fitted line. Vertical red segments are residuals."
 #| fig-alt: "Scatter plot of dissolved oxygen against stream temperature with a fitted downward-sloping line. Open circles mark each point's predicted value on the line, and a red vertical segment connects each observed point to its prediction."
 
@@ -236,7 +236,7 @@ $\widehat{DO} = `r sprintf("%.2f", coef(fit)[1])` `r ifelse(coef(fit)[2] >= 0, "
 
 The hat over $DO$ marks it as a *predicted* value, what the model outputs for a given temperature, as distinct from an actually observed $DO$ measurement.
 
-@tbl-9coefcols says what each column of the coefficient table holds.
+@tbl-8coefcols says what each column of the coefficient table holds.
 
 | In this book | In R's `summary()` output | What it is |
 |:---|:---|:---|
@@ -246,9 +246,9 @@ The hat over $DO$ marks it as a *predicted* value, what the model outputs for a 
 | $p$ | Pr(>\|t\|) | The probability of a $t$ at least this far from 0, in either tail, if the population coefficient were 0 |
 | CI low, CI high | `2.5 %` and `97.5 %`, from `confint()` | The bounds of the 95% confidence interval for that coefficient |
 
-: Columns of the coefficient table, with the names R uses for them. {#tbl-9coefcols}
+: Columns of the coefficient table, with the names R uses for them. {#tbl-8coefcols}
 
-The intercept ($b_0 = `r sprintf("%.2f", coef(fit)[1])`$) is the model's predicted DO at 0°C. That temperature is outside the range we sampled (`r sprintf("%.1f", min(stream_df$stream_temp))` to `r sprintf("%.1f", max(stream_df$stream_temp))`°C), so reading the line at 0°C would be extrapolation (@sec-9prediction), and we won't interpret the intercept.
+The intercept ($b_0 = `r sprintf("%.2f", coef(fit)[1])`$) is the model's predicted DO at 0°C. That temperature is outside the range we sampled (`r sprintf("%.1f", min(stream_df$stream_temp))` to `r sprintf("%.1f", max(stream_df$stream_temp))`°C), so reading the line at 0°C would be extrapolation (@sec-8prediction), and we won't interpret the intercept.
 
 The slope ($b_1 = `r sprintf("%.2f", coef(fit)[2])`$) is the part we care about most. For every 1°C increase in stream temperature, predicted dissolved oxygen drops by about `r sprintf("%.2f", abs(coef(fit)[2]))` mg/L.
 
@@ -273,10 +273,10 @@ $$t = \frac{b_1}{SE(b_1)} = \frac{`r sprintf("%.3f", coef(fit)[2])`}{`r sprintf(
 
 with $df = n - 2 = `r nrow(stream_df) - 2`$ (one degree of freedom spent estimating the intercept, one for the slope).
 
-**The $p$-value comes from a $t$-distribution.** If temperature and DO were truly unrelated in the population, repeating this study many times would still produce a nonzero $b_1$ just by chance, and a $t$-statistic that follows a $t$-distribution with $df = `r nrow(stream_df) - 2`$. @fig-9regslopenull shows that distribution, with the critical values marking the boundary of the most extreme 5% under $H_0$, and our observed $t$ marked against it.
+**The $p$-value comes from a $t$-distribution.** If temperature and DO were truly unrelated in the population, repeating this study many times would still produce a nonzero $b_1$ just by chance, and a $t$-statistic that follows a $t$-distribution with $df = `r nrow(stream_df) - 2`$. @fig-8regslopenull shows that distribution, with the critical values marking the boundary of the most extreme 5% under $H_0$, and our observed $t$ marked against it.
 
 ```{r}
-#| label: fig-9regslopenull
+#| label: fig-8regslopenull
 #| fig-cap: 'The null distribution of $t$ for the slope test at $df = 28$ (blue dot-dash). The shaded tails beyond the red critical values are the rejection region at $\alpha = 0.05$. The lime-green dotted line marks our observed $t$, far into the left tail.'
 #| fig-alt: "A blue dot-dash t-distribution curve centered at zero with 28 degrees of freedom. Red vertical lines labeled minus crit equals -2.05 and plus crit equals 2.05 mark the critical values, each solid up to the curve and thin dashed above it, and the tails beyond them are shaded red. A lime-green dotted vertical line marks the observed t of about negative 5.3, well to the left of the lower critical value."
 
@@ -315,15 +315,15 @@ This is the same agreement you saw for $z$ in @sec-4routes and for $t$ in @sec-6
 
 The interval also contains $\beta_1 = -0.28$, the true slope we built into the data. A 95% interval catches the true value in about 95% of samples, and this sample is one of them.
 
-## Partitioning variation: regression as ANOVA {#sec-9partition}
+## Partitioning variation: regression as ANOVA {#sec-8partition}
 
 ::: {.fa26-skip}
 Besides testing the slope, we want to know how much of the variation in DO the line explains. We answer that the same way as one-way ANOVA in @sec-anova, by splitting the total variation into a piece the model explains and a piece it leaves over.
 
-@fig-9regpartition shows the three pieces for the stream data. Each site's distance from mean DO (gray, left panel) splits into two pieces, the distance from the mean to the line (middle), which the line explains, and the distance from the line to the point (right), the residual.
+@fig-8regpartition shows the three pieces for the stream data. Each site's distance from mean DO (gray, left panel) splits into two pieces, the distance from the mean to the line (middle), which the line explains, and the distance from the line to the point (right), the residual.
 
 ```{r}
-#| label: fig-9regpartition
+#| label: fig-8regpartition
 #| fig-cap: "Partitioning variation in dissolved oxygen. Left: each site's distance from mean DO (dashed line). Middle: the part of that distance explained by the line. Right: what is left over, the residuals. Squaring and summing each set of segments gives the three sums of squares."
 #| fig-alt: "Three panels of the same scatter plot of dissolved oxygen against stream temperature, each with the fitted line and a dashed horizontal line at mean DO. The left panel draws gray segments from every point to the mean line. The middle panel draws blue segments from the fitted line to the mean line, the part explained by the line. The right panel draws red segments from every point to the fitted line, the residuals. Each panel is labeled with its sum of squares, SS Total, SS Regression and SS Residual, and the middle and right values add up to the left."
 #| fig-width: 10
@@ -363,7 +363,7 @@ ggplot(part_df, aes(stream_temp)) +
   theme(strip.text = element_text(size = 9))
 ```
 
-$SS_\text{Total}$ is the sum of the squared distances from each point to mean DO. $SS_\text{Regression}$ is the sum of the squared distances from the line to mean DO. $SS_\text{Residual}$ is the sum of the squared residuals, the distances from each point to the line. For each site, the middle and right distances, taken with their signs, add up to the left one. After squaring each segment and summing over all 30 sites, the totals add up too, as they did in @sec-8byhand:
+$SS_\text{Total}$ is the sum of the squared distances from each point to mean DO. $SS_\text{Regression}$ is the sum of the squared distances from the line to mean DO. $SS_\text{Residual}$ is the sum of the squared residuals, the distances from each point to the line. For each site, the middle and right distances, taken with their signs, add up to the left one. After squaring each segment and summing over all 30 sites, the totals add up too, as they did in @sec-9byhand:
 
 $$SS_\text{Total} = SS_\text{Regression} + SS_\text{Residual}, \qquad `r sprintf("%.2f", ss_total)` = `r sprintf("%.2f", ss_reg)` + `r sprintf("%.2f", ss_res)`$$
 
@@ -374,10 +374,10 @@ The pieces line up with @sec-anova's. $SS_\text{Regression}$ is the variation th
 
 $$R^2 = \frac{SS_\text{Regression}}{SS_\text{Total}} = \frac{`r sprintf("%.2f", ss_reg)`}{`r sprintf("%.2f", ss_total)`} = `r sprintf("%.2f", ss_reg / ss_total)`$$
 
-It runs from 0 to 1, and it is the same quantity as $\eta^2$ from @sec-8etasq. For simple regression with one predictor, $R^2$ is also Pearson's $r$ from @sec-2pearson, squared: $(`r sprintf("%.3f", cor(stream_df$stream_temp, stream_df$DO))`)^2 = `r sprintf("%.3f", cor(stream_df$stream_temp, stream_df$DO)^2)`$.
+It runs from 0 to 1, and it is the same quantity as $\eta^2$ from @sec-9etasq. For simple regression with one predictor, $R^2$ is also Pearson's $r$ from @sec-2pearson, squared: $(`r sprintf("%.3f", cor(stream_df$stream_temp, stream_df$DO))`)^2 = `r sprintf("%.3f", cor(stream_df$stream_temp, stream_df$DO)^2)`$.
 
 ::: {.fa26-skip}
-**The regression ANOVA table.** Dividing each sum of squares by its degrees of freedom gives mean squares, and their ratio is $F$, exactly as in @tbl-8anovaformulas. The regression row uses 1 degree of freedom, one for the slope. The residual row uses $n-2$, since the line estimated two things, an intercept and a slope.
+**The regression ANOVA table.** Dividing each sum of squares by its degrees of freedom gives mean squares, and their ratio is $F$, exactly as in @tbl-9anovaformulas. The regression row uses 1 degree of freedom, one for the slope. The residual row uses $n-2$, since the line estimated two things, an intercept and a slope.
 
 ```{r}
 #| echo: true
@@ -386,7 +386,7 @@ anova(fit)
 ```
 
 ```{r}
-#| label: tbl-9anova
+#| label: tbl-8anova
 #| tbl-cap: "Regression ANOVA table for DO ~ stream temperature."
 
 anova_kable(fit)
@@ -406,7 +406,7 @@ As with every test in this book, we report an effect size alongside the signific
 A sample of thousands of observations, common in remote sensing and other big-data environmental work, can make a trivial effect significant, because more observations shrink the standard error until almost any nonzero slope clears $p<0.05$. A small sample can fail the other way and miss a real, sizeable effect because its standard error is too large.
 
 ```{r}
-# Three simulated data sets for fig-9regeffectpanels
+# Three simulated data sets for fig-8regeffectpanels
 mk_panel <- function(seed, n, slope, noise, label) {
   # each panel's seed fixes its simulated data set
   set.seed(seed)
@@ -431,10 +431,10 @@ all_panels <- rbind(panel_under, panel_huge_n, panel_both)
 all_panels$panel <- factor(all_panels$panel, levels = unique(all_panels$panel))
 ```
 
-@fig-9regeffectpanels shows three of these combinations, using invented data: a strong relationship with a non-significant slope (underpowered, @sec-5power), a weak relationship with a significant slope (a large sample), and a relationship that is both strong and significant. In the left panel, six points give $R^2 = `r sprintf("%.2f", attr(panel_under, "r2"))`$ but $p `r fmt_p_eq(attr(panel_under, "p"))`$. In the middle panel, 5,000 points give $p `r fmt_p_eq(attr(panel_huge_n, "p"))`$ for a line that explains `r sprintf("%.1f", 100 * attr(panel_huge_n, "r2"))`% of the variation. We built a true slope of 0.05 into that panel. With $x$ running from 0 to 10, the line rises $0.05 \times 10 = 0.5$ units across the whole range.
+@fig-8regeffectpanels shows three of these combinations, using invented data: a strong relationship with a non-significant slope (underpowered, @sec-5power), a weak relationship with a significant slope (a large sample), and a relationship that is both strong and significant. In the left panel, six points give $R^2 = `r sprintf("%.2f", attr(panel_under, "r2"))`$ but $p `r fmt_p_eq(attr(panel_under, "p"))`$. In the middle panel, 5,000 points give $p `r fmt_p_eq(attr(panel_huge_n, "p"))`$ for a line that explains `r sprintf("%.1f", 100 * attr(panel_huge_n, "r2"))`% of the variation. We built a true slope of 0.05 into that panel. With $x$ running from 0 to 10, the line rises $0.05 \times 10 = 0.5$ units across the whole range.
 
 ```{r}
-#| label: fig-9regeffectpanels
+#| label: fig-8regeffectpanels
 #| fig-cap: "R-squared and the slope's p-value can disagree. Left: a strong relationship (high R-squared) that isn't statistically significant. Middle: a weak relationship (low R-squared) that is significant anyway. Right: strong and significant together."
 #| fig-alt: "Three scatter plots with fitted lines. The left panel shows a steep, tight relationship with few points and a non-significant p-value. The middle panel shows a nearly flat, scattered relationship with many points and a significant p-value. The right panel shows a steep, tight relationship with many points and a significant p-value."
 
@@ -449,17 +449,17 @@ ggplot(all_panels, aes(x, y)) +
 It depends on the field. In studies of human behavior, where many unmeasured factors shape any outcome, 0.20 is a strong result. Environmental systems often have more direct physical relationships, so a single well-chosen predictor can explain more. There is no fixed cutoff. Compare an $R^2$ with other studies of the same system. An $R^2$ that looks *too* good, say 0.98 from a single predictor in a noisy field system, more often points to a mistake in the analysis, such as a predictor that is computed from the DV, than to a real result.
 :::
 
-## Checking assumptions {#sec-9assumptions}
+## Checking assumptions {#sec-8assumptions}
 
-Simple linear regression has three test-specific assumptions, plus the universal independence assumption from @sec-6assumptions. @tbl-9assumptions lists the three test-specific ones with the check this chapter uses.
+Simple linear regression has three test-specific assumptions, plus the universal independence assumption from @sec-6assumptions. @tbl-8assumptions lists the three test-specific ones with the check this chapter uses.
 
 | Assumption | What it means | How to check | What a violation looks like |
 |:--------|:------------------------------|:----------|:------------|
 | Linearity | The true relationship between $x$ and $y$ is a straight line. | Residuals-versus-fitted plot | A curve, such as a U-shape |
-| Constant variance (homoscedasticity) | The spread of residuals is about the same across the whole range of $x$, the regression version of homogeneity of variance (@sec-8assumptions). | Residuals-versus-fitted plot | A funnel that widens or narrows |
+| Constant variance (homoscedasticity) | The spread of residuals is about the same across the whole range of $x$, the regression version of homogeneity of variance (@sec-9assumptions). | Residuals-versus-fitted plot | A funnel that widens or narrows |
 | Normal residuals | The residuals are approximately normally distributed. | Q-Q plot and Shapiro-Wilk | Points bending away from the Q-Q diagonal |
 
-: Assumptions of simple linear regression and how to check them. {#tbl-9assumptions}
+: Assumptions of simple linear regression and how to check them. {#tbl-8assumptions}
 
 ### When the true relationship is curved
 
@@ -469,7 +469,7 @@ Simple linear regression has three test-specific assumptions, plus the universal
 A straight line may be the wrong shape for your data. A residuals-versus-fitted plot puts each point's fitted value $\hat y$, the value the line predicts for it, on the $x$-axis and its residual on the $y$-axis. It checks two of the assumptions above at once. A curve means linearity is violated, and a funnel shape means constant variance is violated.
 
 ```{r}
-#| label: fig-9regresid
+#| label: fig-8regresid
 #| fig-cap: "Residuals versus fitted values for the stream temperature model. A random scatter around zero, with no funnel shape or curve, supports linearity and constant variance."
 #| fig-alt: "Residuals plotted against fitted DO values for the stream model, scattered above and below a dashed line at zero with no curve and no widening from left to right."
 
@@ -489,12 +489,12 @@ ggplot(stream_df, aes(x = fitted, y = resid)) +
   ylab("Residuals")
 ```
 
-@fig-9regresid, for our stream temperature data, shows residuals scattered evenly above and below zero, with no curve and no funnel shape.
+@fig-8regresid, for our stream temperature data, shows residuals scattered evenly above and below zero, with no curve and no funnel shape.
 
 To see what a violation looks like, we fit a straight line to a second data set, 14 days of invented avian influenza case counts. We built the counts from an exponential curve, $6e^{0.28 \times \text{day}}$, which grows by about 32% each day, plus random scatter, so we know the true shape that a straight line will miss. The design has the same structure as the stream example, with time as the continuous predictor.
 
 ```{r}
-#| label: fig-9outbreakdesign
+#| label: fig-8outbreakdesign
 #| fig-cap: "The outbreak data as a design."
 #| fig-alt: "Study design schematic. IV: day of outbreak, continuous, an arrow running from day 1 to day 14. DV: new cases detected per day."
 #| fig-asp: 0.34
@@ -506,7 +506,7 @@ design_continuous("Day of outbreak (continuous)", "day 1", "day 14", "14 days",
 ```
 
 ```{r}
-#| label: fig-9outbreakfit
+#| label: fig-8outbreakfit
 #| fig-cap: "New avian influenza cases per day, days 1-14 of an outbreak, with a fitted straight line."
 #| fig-alt: "Scatter plot of new cases per day against day of outbreak, with a fitted straight regression line. Points curve gently above and below the line."
 
@@ -530,10 +530,10 @@ ggplot(outbreak_df, aes(days, cases)) +
 
 A straight line fit to these 14 days gives $R^2 = `r sprintf("%.2f", outbreak_tidy$r.squared)`$ and $p `r fmt_p_eq(outbreak_tidy$p.value)`$, which is very high for a single predictor in a field system, and significant. Neither number alone suggests a problem, but the plot does. The fitted line starts at about -40 cases on day 1, and a count of cases can't be negative.
 
-**Check the residuals.** @fig-9outbreakresid shows the residuals-versus-fitted plot for the outbreak model.
+**Check the residuals.** @fig-8outbreakresid shows the residuals-versus-fitted plot for the outbreak model.
 
 ```{r}
-#| label: fig-9outbreakresid
+#| label: fig-8outbreakresid
 #| fig-cap: "Residuals versus fitted values for the linear outbreak model. The residuals form a U-shape instead of a random scatter, which happens when a straight line is fit to a curved relationship."
 #| fig-alt: "Residuals plotted against fitted values. The residuals form a clear U-shaped curve: negative in the middle, positive at both low and high fitted values, rather than scattering randomly around zero."
 
@@ -564,14 +564,14 @@ Fixes typically include:
 -   or a nonlinear model entirely, beyond what this course covers
 
 ::: {.fa26-skip}
-### Checking normality {#sec-9normality}
+### Checking normality {#sec-8normality}
 
 For normality, we check the residuals two ways: visually, with a Q-Q plot, and formally, with the Shapiro-Wilk test (@sec-6assumptions).
 
 A **Q-Q plot** sorts the residuals and compares them to where a perfectly normal distribution would place values at the same percentiles. If the residuals are normal, the points fall close to the diagonal line. A systematic curve or S-shape means they don't.
 
 ```{r}
-#| label: fig-9regqq
+#| label: fig-8regqq
 #| fig-cap: "Normal Q-Q plot of the stream temperature model's residuals. Points close to the diagonal support normality."
 #| fig-alt: "A normal quantile-quantile plot of the residuals. The points fall close to the diagonal reference line, showing no strong departure from normality."
 
@@ -582,7 +582,7 @@ ggplot(stream_df, aes(sample = resid)) +
   ylab("Sample quantiles")
 ```
 
-@fig-9regqq looks close to straight, consistent with normal residuals. Shapiro-Wilk asks the same question formally. Its $H_0$ is that the residuals come from a normal distribution, so a small $p$-value is evidence against normality.
+@fig-8regqq looks close to straight, consistent with normal residuals. Shapiro-Wilk asks the same question formally. Its $H_0$ is that the residuals come from a normal distribution, so a small $p$-value is evidence against normality.
 
 ```{r}
 #| echo: true
@@ -604,7 +604,7 @@ Shapiro-Wilk does not reject normality here ($p `r fmt_p_eq(sh_out$p.value)`$). 
 Now apply the same two normality checks to the avian influenza model, the one we already know is badly nonlinear.
 
 ```{r}
-#| label: fig-9outbreakqq
+#| label: fig-8outbreakqq
 #| fig-cap: "Normal Q-Q plot of the outbreak model's residuals. The lowest residuals bend away from the diagonal, but not by enough for Shapiro-Wilk to reject normality."
 #| fig-alt: "A normal quantile-quantile plot of the 14 residuals. The middle and upper points fall near the diagonal reference line, but the lowest five level off near minus 40, well above where the line would put them."
 
@@ -628,7 +628,7 @@ We report a regression result the same way as any other test: the slope, the tes
 > Dissolved oxygen declined significantly with stream temperature, $b_1 = `r sprintf("%.2f", coef(fit)[2])`$ mg/L per °C, $t(`r nrow(stream_df)-2`) = `r sprintf("%.2f", fit_tidy$statistic[2])`$, $p `r fmt_p_eq(fit_tidy$p.value[2])`$, 95% CI [`r sprintf("%.2f", fit_tidy$conf.low[2])`, `r sprintf("%.2f", fit_tidy$conf.high[2])`] mg/L per °C, $R^2 = `r sprintf("%.2f", fit_glance$r.squared)`$.
 :::
 
-@tbl-9card-regression summarizes the slope test in simple linear regression.
+@tbl-8card-regression summarizes the slope test in simple linear regression.
 
 +:---------------+:--------------------------------------------------------+
 | Purpose        | Is one continuous variable linearly related to another? |
@@ -658,9 +658,9 @@ We report a regression result the same way as any other test: the slope, the tes
 |                | $R^2$                                                   |
 +----------------+---------------------------------------------------------+
 
-: Summary of simple linear regression. {#tbl-9card-regression tbl-colwidths="[20,80]"}
+: Summary of simple linear regression. {#tbl-8card-regression tbl-colwidths="[20,80]"}
 
-## Using the model: prediction {#sec-9prediction}
+## Using the model: prediction {#sec-8prediction}
 
 Once the slope test shows a significant linear relationship, the fitted equation lets us predict DO at any temperature inside the range we sampled. Plugging temperature into the fitted line directly gives the prediction: at 20°C,
 
@@ -689,10 +689,10 @@ At 20°C, the model predicts DO of `r sprintf("%.2f", pred_out[1])` mg/L, 95% CI
 
 This confidence interval is for the population mean DO of all streams at 20°C, the value the model predicts at $x = 20$, $\beta_0 + 20\beta_1$. It is a different interval from the ones in the coefficient table, which give a range of plausible values for each parameter, $\beta_0$ and $\beta_1$. A single stream at 20°C will scatter around that mean by about as much as the points scatter around the line, so its DO can fall well outside this interval.
 
-**Extrapolation** is predicting $y$ at an $x$ value outside the range of $x$ we observed. Predicting DO at, say, 35°C would be extrapolation. The fitted line gives `r sprintf("%.1f", predict(fit, data.frame(stream_temp = 35)))` mg/L at 35°C, a number with no data behind it. Nothing in the data tells us the relationship stays linear (or even stays a relationship at all) beyond the range we actually observed, and the further outside that range, the less trustworthy the prediction. @fig-9regextrap shows both zones on the same line.
+**Extrapolation** is predicting $y$ at an $x$ value outside the range of $x$ we observed. Predicting DO at, say, 35°C would be extrapolation. The fitted line gives `r sprintf("%.1f", predict(fit, data.frame(stream_temp = 35)))` mg/L at 35°C, a number with no data behind it. Nothing in the data tells us the relationship stays linear (or even stays a relationship at all) beyond the range we actually observed, and the further outside that range, the less trustworthy the prediction. @fig-8regextrap shows both zones on the same line.
 
 ```{r}
-#| label: fig-9regextrap
+#| label: fig-8regextrap
 #| fig-cap: "The fitted line within the observed temperature range (solid blue, interpolation) and extended beyond it in both directions (dashed red, extrapolation). Dotted gray lines mark the lowest and highest observed temperatures, 10.0 and 23.3°C."
 #| fig-alt: "Scatter plot of dissolved oxygen against stream temperature. A solid blue line covers the observed range from 10 to about 23 degrees C, and a dashed red line extends the same fitted trend below and above that range."
 
@@ -722,10 +722,10 @@ ggplot() +
 
 Regression is used for extrapolation all the time, and often reasonably. A well-understood physical process can justify projecting a line beyond the data we collected. Extrapolating a straight line is only safe if the true relationship stays straight past the range we observed.
 
-@fig-9curveshapes shows four very different relationships, exponential growth, a sigmoid, a hump-shaped curve, and a truly straight line, each with the same short observed window highlighted in blue. In each panel a straight line (dashed red) is fit to that window and extended. Once you see the full curve (gray), you can see how badly linear extrapolation beyond the range of observed data would perform in each case.
+@fig-8curveshapes shows four very different relationships, exponential growth, a sigmoid, a hump-shaped curve, and a truly straight line, each with the same short observed window highlighted in blue. In each panel a straight line (dashed red) is fit to that window and extended. Once you see the full curve (gray), you can see how badly linear extrapolation beyond the range of observed data would perform in each case.
 
 ```{r}
-#| label: fig-9curveshapes
+#| label: fig-8curveshapes
 #| fig-cap: "Four different true relationships that all look locally linear over a short observed window (blue). A line fit to each window (dashed red) matches it closely inside the window, but only the linear case stays correct once the full curve (gray) is revealed."
 #| fig-alt: "Four panels: exponential, sigmoid, hump-shaped, and linear curves. In each, a short initial segment is highlighted in blue and looks nearly straight. A dashed red line extends that local trend across the full range. The full gray curve shows the true shape, which diverges sharply from the dashed line except in the linear panel, where the two coincide."
 
@@ -759,7 +759,7 @@ ggplot() +
 Suppose officials use the linear fitted line from the outbreak example above to project avian influenza cases at day 30, well past the 14 days observed.
 
 ```{r}
-#| label: fig-9outbreakextrap
+#| label: fig-8outbreakextrap
 #| fig-cap: "The linear fit extended (dashed) past the observed range, against the true exponential trajectory (dotted gray). The straight line badly underestimates how large the outbreak actually becomes."
 #| fig-alt: "Line graph of cases against day of outbreak from day 1 to day 30. A solid blue line and observed points cover days 1 through 14. A dashed red line continues the same linear trend from day 14 to day 30, staying low. A dotted gray curve shows the true exponential trajectory, which rises steeply and dramatically outpaces the dashed line by day 30."
 
@@ -796,7 +796,7 @@ lin_pred30 <- predict(fit_outbreak, data.frame(days = 30))
 true_val30 <- 6 * exp(true_rate * 30)
 ```
 
-In @fig-9outbreakextrap, the dashed line keeps rising slowly past day 14, while the true exponential curve rises far above it.
+In @fig-8outbreakextrap, the dashed line keeps rising slowly past day 14, while the true exponential curve rises far above it.
 
 The linear model predicts about `r round(lin_pred30)` cases on day 30. On the exponential curve the data were built from, the count is closer to `r formatC(round(true_val30), big.mark=",", format="d")`, roughly `r round(true_val30/lin_pred30)` times higher.
 

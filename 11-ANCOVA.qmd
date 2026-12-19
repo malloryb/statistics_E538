@@ -340,7 +340,7 @@ ggplot(lines_df, aes(x, y, color = g)) +
 
 ANCOVA works right to left across that figure. It first asks whether the rightmost panel is what we have (do the slopes differ?), and only if the answer is no does it ask whether we have the middle panel or the leftmost (are the parallel lines at different heights?).
 
-**Step 0: Does the model explain anything?** Before looking at any single term, check the whole-model $F$-test. Like the $F$ ratio in @sec-8fratio, it compares the variation the model explains with the variation left in the residuals, here counting the covariate, the group, and their interaction together. It asks whether those three terms together explain more of $y$ than chance would.
+**Step 0: Does the model explain anything?** Before looking at any single term, check the whole-model $F$-test. Like the $F$ ratio in @sec-9fratio, it compares the variation the model explains with the variation left in the residuals, here counting the covariate, the group, and their interaction together. It asks whether those three terms together explain more of $y$ than chance would.
 
 -   **Null ($H_0$):** the covariate, the group, and their interaction together explain none of the variation in $y$.
 
@@ -534,7 +534,7 @@ design_mixed("PM2.5 (continuous) × Area type (categorical)",
 
 This design has the same structure as the factorial design in @sec-factorial-anova. Both cross two predictors and ask whether one changes the effect of the other. The only difference is that factorial's second predictor has levels, while ANCOVA's is a continuous range.
 
-Both groups span the full pollution range, so rural sites are not simply the clean ones. An adjusted comparison compares the groups at the same pollution level, and that only works where both groups have sites at that level. Without the overlap, each group's line would have to be extended past its own data, the extrapolation problem from @sec-9prediction.
+Both groups span the full pollution range, so rural sites are not simply the clean ones. An adjusted comparison compares the groups at the same pollution level, and that only works where both groups have sites at that level. Without the overlap, each group's line would have to be extended past its own data, the extrapolation problem from @sec-8prediction.
 
 We might expect pollution to have a stronger negative effect in urban areas. Urban habitat is already fragmented and offers birds fewer clean patches to retreat to, while rural areas have more intact habitat nearby.
 
@@ -851,7 +851,7 @@ raw_t     <- t.test(Energy ~ Type, data = energy, var.equal = TRUE)
 
 ### The raw comparison
 
-Average daily occupancy is `r round(occ_means["Retrofitted"], 1)` people in the retrofitted buildings and `r round(occ_means["Standard"], 1)` in the standard ones. @fig-11energyraw compares electricity use without adjusting for occupancy. Retrofitted buildings use more, `r sprintf("%.1f", raw_means["Retrofitted"])` vs. `r sprintf("%.1f", raw_means["Standard"])` kWh per day, and a pooled independent-samples $t$-test (@sec-6indep) calls that difference significant, $t(`r raw_t$parameter`) = `r sprintf("%.2f", abs(raw_t$statistic))`$, $p `r fmt_p_eq(raw_t$p.value)`$. Taken at face value, the retrofits made things worse.
+Average daily occupancy is `r round(occ_means["Retrofitted"], 1)` people in the retrofitted buildings and `r round(occ_means["Standard"], 1)` in the standard ones. @fig-11energyraw compares electricity use without adjusting for occupancy. Retrofitted buildings use more, `r sprintf("%.1f", raw_means["Retrofitted"])` vs. `r sprintf("%.1f", raw_means["Standard"])` kWh per day, and a pooled independent-samples $t$-test (@sec-7indep) calls that difference significant, $t(`r raw_t$parameter`) = `r sprintf("%.2f", abs(raw_t$statistic))`$, $p `r fmt_p_eq(raw_t$p.value)`$. Taken at face value, the retrofits made things worse.
 
 ```{r}
 #| label: fig-11energyraw
@@ -988,7 +988,7 @@ knitr::kable(
 )
 ```
 
-Adjusting for occupancy also shrank the error term. Run as a one-way ANOVA on building type, the raw comparison has an error mean square of `r round(mse_raw)`. In the parallel-lines model it is `r round(mse_ancova)`. Much of the building-to-building variation in electricity use comes from occupancy, and once the model accounts for it, that variation no longer counts as error. Repeated-measures ANOVA gains power the same way in @sec-8rmanova. There the known source of variation was the units themselves (the monitoring stations), and here it is a measured covariate. Either way, removing it from $MS_\text{Error}$ makes the denominator of the test smaller, so a real group difference is easier to detect.
+Adjusting for occupancy also shrank the error term. Run as a one-way ANOVA on building type, the raw comparison has an error mean square of `r round(mse_raw)`. In the parallel-lines model it is `r round(mse_ancova)`. Much of the building-to-building variation in electricity use comes from occupancy, and once the model accounts for it, that variation no longer counts as error. Repeated-measures ANOVA gains power the same way in @sec-9rmanova. There the known source of variation was the units themselves (the monitoring stations), and here it is a measured covariate. Either way, removing it from $MS_\text{Error}$ makes the denominator of the test smaller, so a real group difference is easier to detect.
 
 ::: {.callout-important title="Results reporting: ANCOVA with parallel slopes"}
 > After adjusting for occupancy, retrofitted buildings used `r sprintf("%.1f", abs(b2))` kWh per day less electricity than standard buildings, $t(`r energy_par$df.residual`) = `r sprintf("%.2f", b2r$statistic)`$, $p `r fmt_p_eq(b2r$p.value)`$, 95% CI for the reduction [`r sprintf("%.1f", -b2r$conf.high)`, `r sprintf("%.1f", -b2r$conf.low)`] kWh per day. Adjusted means at the average occupancy of `r round(occ_bar, 1)` people were `r sprintf("%.1f", adj_retr)` kWh per day for retrofitted buildings and `r sprintf("%.1f", adj_std)` for standard ones. The occupancy × building type interaction was not significant, $F(1, `r e_f[3]`) = `r sprintf("%.2f", e_int$statistic)`$, $p `r fmt_p_eq(e_int$p.value)`$, so a common slope was used (`r sprintf("%.2f", b1)` kWh per day per occupant).

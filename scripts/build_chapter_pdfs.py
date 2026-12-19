@@ -2,7 +2,7 @@
 """Build one standalone PDF per chapter, for the "Download this chapter (PDF)" links.
 
 Usage (from the repo root, after rendering the HTML site so docs/ is current):
-    LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 python3 scripts/build_chapter_pdfs.py 07-Nonparametric.qmd [more.qmd ...]
+    LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 python3 scripts/build_chapter_pdfs.py 07-TwoSample.qmd [more.qmd ...]
     LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 python3 scripts/build_chapter_pdfs.py --all
 Options:
     --out DIR   where to write the PDFs (default docs/pdf)
@@ -29,7 +29,7 @@ SITE = "https://malloryb.github.io/statistics_E538/"
 BOOK = "Statistics for Environmental Science"
 CHAPTERS = ["01-Data_Description.qmd", "02-Correlation.qmd", "03-SamplesPopulations.qmd",
             "04-Foundation_Inference.qmd", "05-Hypothesis_Testing.qmd", "06-ttests.qmd",
-            "07-Nonparametric.qmd", "08-ANOVA.qmd", "09-Regression.qmd",
+            "07-TwoSample.qmd", "08-Regression.qmd", "09-ANOVA.qmd",
             "10-FactorialANOVA.qmd", "11-ANCOVA.qmd"]
 SHARED = ["global_stuff.R", "StatisticsTextbook.bib", "imgs", "data"]
 

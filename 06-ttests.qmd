@@ -14,6 +14,7 @@ set.seed(538)
 library(ggplot2)
 library(dplyr)
 library(broom)
+library(tidyverse)
 
 fmt_p <- function(p) ifelse(p < .001, "< 0.001", formatC(p, digits = 3, format = "f"))
 fmt_p_eq <- function(p) ifelse(p < .001, "< 0.001", paste("=", formatC(p, digits = 3, format = "f")))
@@ -32,9 +33,59 @@ hist_p <- function(ps, title = NULL) {
     scale_x_continuous(breaks = seq(0, 1, .1)) +
     labs(x = "Simulated p-value", y = "Count", title = title)
 }
+
+# Critical values of a discrete statistic: the most extreme values whose tail
+# share is at most .025. Taken from the exact null (every sign pattern or every
+# split, which the simulation approximates). A raw quantile() can return a value
+# whose tail share is just over .025, putting a non-significant result inside
+# the region.
+exact_crit <- function(null) {
+  v <- sort(unique(null))
+  lo <- max(v[sapply(v, function(x) mean(null <= x)) <= .025])
+  hi <- min(v[sapply(v, function(x) mean(null >= x)) <= .025])
+  # each boundary sits halfway between the critical value and the next value inward
+  c(lo = lo, hi = hi, lo_edge = (lo + min(v[v > lo])) / 2, hi_edge = (hi + max(v[v < hi])) / 2)
+}
+
+# Simulated null histogram: sky bars, red on the part of each bar in the rejection
+# region, labeled critical lines (solid up to the bar height at the boundary, thin dashed
+# above it), observed statistic lime-green dotted.
+null_hist <- function(sim, exact, obs, stat, xlab, ylab = "Count out of 20,000 simulations") {
+  cr <- exact_crit(exact)
+  d <- tibble(x = sim, region = sim <= cr["lo"] | sim >= cr["hi"])
+  # bins of width 2 when both critical lines fall on bin edges, otherwise width 1
+  w <- if (abs(((cr["hi_edge"] - cr["lo_edge"]) / 2) %% 1) < 1e-9) 2 else 1
+  top <- max(hist(sim, breaks = seq(cr["hi_edge"] - w * ceiling((cr["hi_edge"] - min(sim)) / w) - w,
+                                    max(sim) + w, w), plot = FALSE)$counts)
+  edges <- cr[c("lo_edge", "hi_edge")]
+  # height of the tallest plotted bar touching each critical line (bins of width w anchored
+  # at hi_edge; a line on a bin edge touches two bars, one inside a bin touches one)
+  bar_h <- sapply(edges, function(e) {
+    k <- (e - cr["hi_edge"]) / w
+    ks <- if (abs(k - round(k)) < 1e-9) round(k) + c(-1, 0) else floor(k)
+    lo <- cr["hi_edge"] + w * ks
+    max(sapply(lo, function(a) sum(sim >= a & sim < a + w)))
+  })
+  ggplot(d, aes(x = x, fill = region, alpha = region)) +
+    geom_histogram(binwidth = w, boundary = cr["hi_edge"], closed = "left", colour = "white") +
+    scale_fill_manual(values = c(`FALSE` = "#008cff", `TRUE` = "red"), guide = "none") +
+    scale_alpha_manual(values = c(`FALSE` = 1, `TRUE` = .35), guide = "none") +
+    annotate("segment", x = edges, xend = edges, y = 0, yend = bar_h,
+             colour = "red", linewidth = 0.8) +
+    annotate("segment", x = edges, xend = edges, y = bar_h, yend = top * 1.08,
+             colour = "red", linetype = "dashed", linewidth = 0.6) +
+    annotate("text", x = cr[c("lo_edge", "hi_edge")], y = top * 1.13,
+             label = paste0(c("lower crit = ", "upper crit = "), cr[c("lo", "hi")]),
+             colour = "red", size = 3.8) +
+    annotate("segment", x = obs, xend = obs, y = 0, yend = top * 0.9,
+             colour = "limegreen", linetype = "dotted", linewidth = 1.6) +
+    annotate("text", x = obs - 0.8, y = top * 0.95, label = paste0("observed\n", stat, " = ", obs),
+             colour = "#1E9E1E", hjust = 1, size = 3.6, lineheight = 0.9) +
+    labs(x = xlab, y = ylab)
+}
 ```
 
-# $t$-Tests {#sec-ttests}
+# One-Sample Tests {#sec-ttests}
 
 ## Where Student's $t$ came from
 
@@ -44,11 +95,9 @@ Gosset set out to measure how much extra uncertainty small samples add. He deriv
 
 We often compare a sample mean to a reference (drinking-water standard, historical average) or compare two conditions (before/after, site A vs site B). A $t$-test asks whether the observed difference is larger than we would expect from sampling variation alone, given $n$ and the variability in the data. @sec-errors-power added two questions to every test: how large the effect is, and whether the design had the power to detect it. Both carry over to the $t$-tests here.
 
-**Three common $t$-tests you will use.**
+This chapter works with one sample. When the outcome is a measurement, the **one-sample $t$-test** compares the sample mean to a reference value ($\mu_0$). When the data are too skewed to trust the $t$-test, a rank-based test asks the same question without assuming normality. When the outcome is a category, the chi-square goodness-of-fit test compares the count in each category with a stated pattern.
 
-1.  **One-sample $t$-test.** Compare a sample mean to a target ($\mu_0$).
-2.  **Paired $t$-test.** Compare before/after (or matched) measurements on the same units by running a one-sample $t$-test on the *differences*.
-3.  **Independent-samples $t$-test (also called two-sample $t$-test).** Compare means from two groups measured on different units. The pooled version, explained later in this chapter, assumes the two groups have similar spread. Welch's version [@Welch1947] does not assume this. R's `t.test()` runs Welch's version unless you set `var.equal = TRUE`.
+@sec-twosample compares two conditions with the same three kinds of test. A paired design measures the same units twice, and its test is a one-sample test on the differences, so it builds directly on this chapter. An independent design compares two groups of different units.
 
 ## From $z$ to $t$
 
@@ -423,13 +472,13 @@ The two-tailed $p$ is exactly double, because a two-tailed test counts the match
 
 Every test in this book has assumptions. Assumptions are conditions that need to be roughly true for the math behind the test to be trustworthy. There are two different kinds of assumptions.
 
-**The universal assumption.** Every test in this book, including the nonparametric tests in @sec-nonparametric, makes two universal assumptions. First, the observations are independent, so knowing one observation's value tells you nothing about another's (the definition in @sec-3independence, applied to data). In a paired design, the pairs are the observations. Second, the data come from a sound study design, meaning a fair sample that does not systematically favor certain values. Because it applies everywhere, we won't list it test by test from here on. When an exam or homework question asks you to "list the assumptions of this test," it means the test-specific assumptions below.
+**The universal assumption.** Every test in this book, including the nonparametric tests in @sec-6nonparametric, makes two universal assumptions. First, the observations are independent, so knowing one observation's value tells you nothing about another's (the definition in @sec-3independence, applied to data). In a paired design, the pairs are the observations. Second, the data come from a sound study design, meaning a fair sample that does not systematically favor certain values. Because it applies everywhere, we won't list it test by test from here on. When an exam or homework question asks you to "list the assumptions of this test," it means the test-specific assumptions below.
 
 **Test-specific assumptions.** These come from how a particular test's math works, and they differ test to test. For the one-sample and paired $t$-tests, the specific assumption is approximate normality of the outcome itself (one-sample) or of the difference scores (paired). The $t$ distribution we've been using to get $p$-values is *derived* assuming the population is normal, which makes the sample mean normally distributed too. When the population is far from normal, the $p$-value may not be the true probability of a result this extreme under $H_0$.
 
 **Whether non-normality matters depends on $n$.** With a large sample, the sampling distribution of the sample mean tends toward normal even when individual observations are skewed (the central limit theorem), so the $t$-test's $p$-values stay close to correct. Much environmental field data comes from small samples that are also skewed. Examples include a handful of expensive water samples, a short list of monitoring wells, or the five plots you had time to visit in a season. A $t$-test's answer becomes questionable when the sample is small and the data are also non-normal.
 
-**What to do about it.** First, look at your data. A histogram or a Q-Q plot (@sec-9normality shows how to read one) will usually tell you whether "approximately normal" is a reasonable description or a stretch. You can also run a formal normality test, the **Shapiro-Wilk test** (`shapiro.test()` in R), which tests $H_0$: the data came from a normal distribution. A small Shapiro-Wilk $p$-value is evidence that the data did not come from a normal distribution. A large $p$-value means the test found no such evidence, which is weaker than showing the data are normal. Treat the result as one more piece of evidence alongside the plot. With a small sample, which is when a violation matters most, the test has low power and often fails to reject $H_0$ even when the data are far from normal. If your data look far from normal and your sample is small, you can use a nonparametric test instead, which does not assume normality. You'll meet these nonparametric alternatives in the next chapter, once we've covered all three $t$-test forms below.
+**What to do about it.** First, look at your data. A histogram or a Q-Q plot (@sec-8normality shows how to read one) will usually tell you whether "approximately normal" is a reasonable description or a stretch. You can also run a formal normality test, the **Shapiro-Wilk test** (`shapiro.test()` in R), which tests $H_0$: the data came from a normal distribution. A small Shapiro-Wilk $p$-value is evidence that the data did not come from a normal distribution. A large $p$-value means the test found no such evidence, which is weaker than showing the data are normal. Treat the result as one more piece of evidence alongside the plot. With a small sample, which is when a violation matters most, the test has low power and often fails to reject $H_0$ even when the data are far from normal. If your data look far from normal and your sample is small, you can use a nonparametric test instead, which does not assume normality. @sec-6nonparametric introduces them, and each one comes right after the $t$-test it replaces.
 
 @tbl-6card-onesample summarizes the one-sample $t$-test.
 
@@ -455,379 +504,12 @@ Every test in this book has assumptions. Assumptions are conditions that need to
 
 : Summary of the one-sample $t$-test. {#tbl-6card-onesample tbl-colwidths="[20,80]"}
 
-## The paired $t$-test {#sec-6paired}
-
-When the same units are measured twice (before/after, matched pairs), the question is whether they changed. The data for the test are difference scores. A **difference score** is one unit's second measurement minus its first.
-
-**Design in this worked example.** Ecologists measured soil moisture at 20 field plots before wetland restoration and again one year later, to see whether restoration increased moisture enough to support plant reestablishment and carbon sequestration. The soil moisture values are invented. @fig-6paireddesign shows the design.
-
-```{r}
-#| label: fig-6paireddesign
-#| fig-cap: "A paired design. The same 20 plots are measured before and after restoration."
-#| fig-alt: "Study design schematic. IV: restoration, before versus after. Two dashed boxes labeled Before and After, each n = 20 plots, with a note that these are the same 20 plots measured on both occasions. DV: soil moisture, percent."
-#| fig-asp: 0.34
-#| out-width: "100%"
-
-design_groups("Restoration (before vs. after)", c("Before", "After"), 20, "plots",
-              "Soil moisture (%)", "Did moisture change within each plot?",
-              kind = "Paired", dashed = TRUE,
-              note = "the same 20 plots, measured on both occasions")
-```
-
-The dashed boxes mark what makes this design paired. In the design figures in earlier chapters, the boxes held *different* units, and the test compared one set against another. Here both boxes hold the same 20 plots, so each plot's Before value can be subtracted from its own After value.
-
-**Define differences and their meaning.** Choose an order and stick to it:
-
--   $d_i = \text{After}_i - \text{Before}_i$
--   $d_i>0$: plot had more soil moisture after restoration (increase)
--   $d_i<0$: plot had less soil moisture after restoration (decrease)
-
-This subtraction cancels between-plot variability (some plots are naturally wetter than others) and focuses on within-plot change, so the difference scores vary less than the raw soil moisture values do. A smaller $s_d$ gives a smaller standard error, so the paired test has more power than an independent-samples test (the third test in this chapter) on the same data.
-
--   **Null ($H_0$):** restoration did not change soil moisture, $\mu_d = 0$, where $\mu_d$ is the mean difference score in the population of plots.
--   **Alternative ($H_a$):** restoration changed soil moisture, $\mu_d \neq 0$.
-
-**Test on differences (paired $t$).** Compute one difference per plot, then run a one-sample $t$ against 0:
-
-$$\bar d=\frac{1}{n}\sum_{i=1}^n d_i, \quad
-s_d=\text{SD}(d_1,\ldots,d_n), \quad
-t = \frac{\bar d - 0}{s_d/\sqrt{n}}, \quad df=n-1.$$
-
-Here $n$ is the number of pairs, 20 plots in this study.
-
-$t$ has the same sign as $\bar d$. If you subtracted Before from After, a positive $t$ means moisture went up. Reversing the order flips the sign of every $d_i$, $\bar d$, and $t$, and leaves $p$ unchanged.
-
-**What to report.** $\bar d$ (the mean difference score), a 95% CI, $t(df)$, and $p$. Optionally add a standardized effect size, $\bar d / s_d$, the paired version of Cohen's $d$. Cohen's $d$ is the effect size from @sec-5effectsize.
-
-@tbl-6two-ds separates the two uses of the letter $d$.
-
-| Symbol | Meaning |
-|-------|-----------------------------------------------------|
-| $d_i$, $\bar d$, $s_d$ | Each plot's difference score (After minus Before), the mean of the difference scores, and their SD |
-| Cohen's $d$ | The effect size, always written out as "Cohen's $d$". For a paired design it is $\bar d / s_d$. |
-
-: The two uses of the letter $d$. {#tbl-6two-ds}
-
-### Calculating $t$ from the differences
-
-To calculate $t$ for a paired $t$-test, we use the one-sample $t$-test formula from the previous section, applied to the difference scores instead of raw scores.
-
-To keep the arithmetic short, we first work through five of the 20 plots by hand. The next section runs the test on all 20. The table below shows the five plots and each step toward $t$.
-
-```{r, echo=FALSE}
-# Soil moisture (%) at 5 paired restoration plots: before and after restoration
-before <- c(18, 22, 16, 25, 21)
-after  <- c(21, 26, 22, 29, 18)
-
-paired_sample_df <- data.frame(
-  plot   = 1:5,
-  Before = before,
-  After  = after
-)
-
-differences     <- paired_sample_df$After - paired_sample_df$Before
-diff_from_mean  <- round(differences - mean(differences), 2)
-Squared_differences <- round(diff_from_mean^2, 2)
-
-paired_sample_df <- cbind(paired_sample_df,
-                          differences,
-                          diff_from_mean,
-                          Squared_differences)
-
-paired_sample_df <- paired_sample_df %>%
-  rbind(c("Sums",  colSums(paired_sample_df[1:5, 2:6]))) %>%
-  rbind(c("Means", colMeans(paired_sample_df[1:5, 2:6]))) %>%
-  rbind(c(" ", " ", " ", " ", "sd",  round(sd(paired_sample_df[1:5, 4]), digits=3))) %>%
-  rbind(c(" ", " ", " ", " ", "SE",  round(sd(paired_sample_df[1:5, 4])/sqrt(5), digits=3))) %>%
-  rbind(c(" ", " ", " ", " ", "t",   round(mean(differences)/round(sd(paired_sample_df[1:5, 4])/sqrt(5), digits=3), 2)))
-paired_sample_df[6, 5] <- 0
-paired_sample_df[7, 5] <- 0
-knitr::kable(paired_sample_df,
-             col.names = c("Plot", "Before", "After", "Difference",
-                           "Deviation from mean difference score", "Squared deviation"),
-             caption = "Soil moisture (%) before and after restoration at five plots, with the steps for the paired t.")
-```
-
-The five differences are 3, 4, 6, 4, and $-3$. They add up to 14, and their squared deviations from 2.8 add up to 46.8.
-
-$$\begin{aligned}
-\bar d &= 14/5 = 2.8 \text{ percentage points} \\[1.2ex]
-s_d &= \sqrt{46.8/4} = 3.42 \\[1.2ex]
-SE_{\bar{d}} &= 3.42/\sqrt{5} = 1.53 \\[1.2ex]
-t &= 2.8/1.53 = 1.83
-\end{aligned}$$
-
-R gives almost the same numbers. The table rounds at each step, so its values differ slightly from R's.
-
-```{r}
-paired5_out <- t.test(differences, mu = 0)
-paired5_tidy <- broom::tidy(paired5_out) |>
-  mutate(statistic = round(statistic, 2), p.value = fmt_p(p.value))
-
-knitr::kable(
-  paired5_tidy[, c("estimate", "statistic", "parameter", "p.value")],
-  col.names = c("Mean difference score", "t", "df", "p"),
-  caption = "Paired t-test on 5 restoration plots."
-)
-```
-
-The mean difference score was $+2.8$ percentage points, so soil moisture increased on average. Getting a $p$-value from this $t$, and choosing one-tailed vs. two-tailed, works exactly like it did for the one-sample case (@sec-6onesample). Two-tailed, $t(4) = 1.83$, $p = 0.141$, which is not significant. With only five plots, a mean increase this large would not be unusual even if restoration had no effect on soil moisture.
-
-### Scaling to the full sample
-
-The five plots above are a subset of the full restoration study, which measured all 20 paired plots. In R, give `t.test()` the two columns and set `paired = TRUE`. It subtracts the second column from the first, so this call tests After minus Before. Running `t.test(after_full - before_full, mu = 0)` on the differences gives the same result.
-
-```{r}
-#| echo: true
-#| eval: false
-t.test(after_full, before_full, paired = TRUE)
-```
-
-```{r, echo=FALSE}
-before_full <- c(18, 22, 16, 25, 21, 27, 26, 23, 28, 23, 19, 19, 20, 25, 15, 24, 23, 16, 18, 21)
-after_full  <- c(21, 26, 22, 29, 18, 31, 31, 29, 29, 28, 16, 19, 20, 19, 18, 28, 25, 21, 18, 19)
-
-full20_out <- t.test(after_full, before_full, paired = TRUE)
-full20_tidy <- broom::tidy(full20_out) |>
-  mutate(estimate = round(estimate, 2), statistic = round(statistic, 2),
-         conf.low = round(conf.low, 2), conf.high = round(conf.high, 2),
-         p.value = fmt_p(p.value))
-
-knitr::kable(
-  full20_tidy[, c("estimate", "statistic", "parameter", "p.value", "conf.low", "conf.high")],
-  col.names = c("Mean difference score", "t", "df", "p", "95% CI lower", "95% CI upper"),
-  caption = "Paired t-test on all 20 restoration plots."
-)
-
-# Pieces of the paired CI, for the worked interval below
-n_full   <- length(after_full)
-d_full   <- after_full - before_full
-se_dfull <- sd(d_full) / sqrt(n_full)
-tcrit_19 <- qt(0.975, df = n_full - 1)
-
-# The same 20 plots analyzed, wrongly, as two independent groups
-wrong_indep <- t.test(after_full, before_full, var.equal = TRUE)
-```
-
-At $n=20$, $t(19) = `r sprintf("%.2f", full20_out$statistic)`$, $p `r fmt_p_eq(full20_out$p.value)`$, a significant result. The mean difference score (`r sprintf("%.2f", full20_out$estimate)` percentage points) is smaller than the 5-plot subset's `r round(mean(differences), 1)`. The larger $t$ comes from the standard error, which fell from `r round(sd(differences)/sqrt(5), 2)` to `r round(sd(after_full - before_full)/sqrt(20), 2)` with four times as many plots. Four times as many plots doubles $\sqrt{n}$, from $\sqrt{5} = 2.24$ to $\sqrt{20} = 4.47$, which halves the standard error. The SD of the differences barely changed, from `r round(sd(differences), 2)` to `r round(sd(after_full - before_full), 2)`. A mean increase of `r round(full20_out$estimate, 1)` points would be unlikely if restoration had no effect. With 20 plots, the test had more power to detect an effect of this size.
-
-Analyzed wrongly as two independent groups, the same 20 plots give $t(`r wrong_indep$parameter`) = `r sprintf("%.2f", wrong_indep$statistic)`$, $p `r fmt_p_eq(wrong_indep$p.value)`$, and the test fails to reject $H_0$. The pooled SD still contains the plot-to-plot differences that pairing removes.
-
-**Confidence interval.** The CI for a paired test follows the same recipe as the one-sample CI, the estimate plus or minus $t_{crit}$ times the estimate's standard error. Here the estimate is $\bar d$, its standard error is $s_d/\sqrt{n}$, and $t_{crit}$ comes from the $t$ distribution with $df = `r n_full - 1`$:
-
-$$\bar{d} \pm t_{crit} \cdot \frac{s_d}{\sqrt{n}} = `r sprintf("%.2f", mean(d_full))` \pm `r sprintf("%.2f", tcrit_19)` \times `r sprintf("%.2f", se_dfull)` = [`r sprintf("%.2f", full20_out$conf.int[1])`, `r sprintf("%.2f", full20_out$conf.int[2])`]$$
-
-This is the interval R reports in the table above. It is the 95% CI for the effect, the mean difference score for soil moisture, in percentage points.
-
-@tbl-6card-paired summarizes the paired $t$-test.
-
-+:---------------+:--------------------------------------------------------------------------------+
-| Purpose        | Did the units change, on average?                                               |
-|                |                                                                                 |
-|                | Same units measured twice                                                       |
-+----------------+---------------------------------------------------------------------------------+
-| Hypotheses     | $H_0: \mu_d = 0$, where $\mu_d$ is the population mean of the difference scores |
-|                |                                                                                 |
-|                | $H_a: \mu_d \neq 0$                                                             |
-+----------------+---------------------------------------------------------------------------------+
-| Assumptions    | Difference scores approximately normal                                          |
-+----------------+---------------------------------------------------------------------------------+
-| Test statistic | $d_i = \text{After}_i - \text{Before}_i$                                        |
-|                |                                                                                 |
-|                | $t = \bar d/(s_d/\sqrt{n})$                                                     |
-|                |                                                                                 |
-|                | $df = n - 1$, where $n$ is the number of pairs                                  |
-+----------------+---------------------------------------------------------------------------------+
-| Report         | $\bar d$ and 95% CI                                                             |
-|                |                                                                                 |
-|                | $t(df)$ and $p$                                                                 |
-|                |                                                                                 |
-|                | Optionally, Cohen's $d = \bar d/s_d$                                            |
-+----------------+---------------------------------------------------------------------------------+
-
-: Summary of the paired $t$-test. {#tbl-6card-paired tbl-colwidths="[20,80]"}
-
-## The independent-samples $t$-test {#sec-6indep}
-
-The independent-samples $t$-test is the third and last design in this chapter.
-
-A **between-subjects** design has different units in each condition, and each unit is measured once. The independent-samples $t$-test is the $t$-test for this design. In the example below, two groups of 5 sites make 10 units in total, none of them paired. Without repeated measures on the same unit, there's no meaningful way to subtract scores between conditions the way the paired $t$-test does.
-
-The numerator is the mean difference between groups, as in the other two tests. The denominator differs from the paired case, because now we need a single estimate of variability built from two separate samples instead of one.
-
-A natural first guess is to average the two groups' standard errors. Here $SE_A = s_A/\sqrt{n_A}$ is the standard error of Group A's mean, and $SE_B$ is the same for Group B.
-
-$$t = \frac{\bar{x}_A-\bar{x}_B}{\left(\dfrac{SE_A+SE_B}{2}\right)}$$
-
-That average understates how much a difference between two means varies. The standard error of a difference between two independent means is $\sqrt{SE_A^2 + SE_B^2}$, because variances add when two independent quantities are subtracted. This is always larger than the average of the two SEs. The pooled independent-samples $t$-test also assumes the two populations share one variance. Both samples estimate that shared variance, so the test combines them, which gives a better estimate, with more degrees of freedom, than either group alone. The **pooled variance**, $s_p^2$, is that combined estimate, a weighted average of the two sample variances, $s_A^2$ and $s_B^2$, with each weighted by its degrees of freedom (the weighted mean, @sec-1weighted). The **pooled standard deviation**, $s_p$, is its square root. Putting $s_p^2$ in place of each group's variance in $\sqrt{SE_A^2 + SE_B^2}$ gives $\sqrt{s_p^2/n_A + s_p^2/n_B} = s_p\sqrt{1/n_A + 1/n_B}$, the denominator below:
-
-$$t = \frac{\bar{x}_A-\bar{x}_B}{s_p\sqrt{\dfrac{1}{n_A}+\dfrac{1}{n_B}}}$$
-
-where (note $s_A^2$ and $s_B^2$ here are variances, not standard deviations)
-
-$$s_p = \sqrt{\frac{(n_A-1)s_A^2 + (n_B-1)s_B^2}{n_A+n_B-2}}$$
-
-The pooled test has $df = n_A + n_B - 2$, one degree of freedom used for each group's mean. With two groups of 5, that is $df = 8$, the 8 in $t(8)$ below.
-
-The pooled test adds two test-specific assumptions: the outcome is approximately normal within each group, and the two groups have similar variances. When the spreads clearly differ, use Welch's version instead, which does not pool the variances.
-
-@tbl-6pooled-welch compares the pooled test with Welch's version.
-
-| | Pooled | Welch's |
-|---|---|---|
-| Assumes similar spread in both groups? | Yes | No |
-| Standard error (denominator) | $s_p\sqrt{1/n_A + 1/n_B}$, from one combined $s_p$ | $\sqrt{SE_A^2 + SE_B^2}$, from each group's own SD |
-| $df$ | $n_A + n_B - 2$ | Estimated by software, usually not a whole number |
-| Where it appears | The formula in this chapter, and `t.test(a, b, var.equal = TRUE)` | R's `t.test()` default |
-
-: Pooled and Welch's independent-samples $t$-tests. {#tbl-6pooled-welch}
-
-The worked example compares bird species at ten field-edge sites. Five sites had their hedgerow removed (Group A), and five kept an intact hedgerow (Group B). At each site, one 10-minute point count recorded the number of bird species seen or heard. The counts are invented.
-
--   **Null ($H_0$):** hedgerows make no difference to the mean number of bird species, $\mu_A = \mu_B$.
--   **Alternative ($H_a$):** the mean number of species differs, $\mu_A \neq \mu_B$.
-
-The code below follows the formula step by step in R, then checks it against `t.test()`.
-
-```{r, echo=TRUE }
-
-## By "hand" using R
-# Bird species per point count
-a <- c(1,2,3,4,5) # Group A, hedgerow removed
-b <- c(3,5,4,7,9) # Group B, hedgerow intact
-n_a <- length(a) # sample size for A
-n_b <- length(b) # sample size for B
-
-mean_difference <- mean(a)-mean(b) # compute mean difference
-
-variance_a <- var(a) # compute variance for A
-variance_b <- var(b) # compute variance for B
-
-# Compute top part and bottom part of sp formula
-
-sp_numerator <- (n_a - 1) * variance_a + (n_b - 1) * variance_b
-sp_denominator <- n_a + n_b - 2
-sp <- sqrt(sp_numerator/sp_denominator) # compute sp
-
-
-# compute t following the formula
-
-t <- mean_difference / (sp * sqrt(1/n_a + 1/n_b))
-```
-
-Group A's counts (1, 2, 3, 4, 5) have mean 3.0 and variance 2.5. Group B's counts (3, 5, 4, 7, 9) have mean 5.6 and variance 5.8. The pooled variance, the standard error of the difference, and $t$ follow:
-
-$$\begin{aligned}
-s_p^2 &= (4 \times 2.5 + 4 \times 5.8)/8 = 4.15 \\[1.2ex]
-s_p &= \sqrt{4.15} = 2.04 \\[1.2ex]
-SE &= 2.04\sqrt{1/5 + 1/5} = 1.29 \\[1.2ex]
-t &= (3.0 - 5.6)/1.29 = -2.02
-\end{aligned}$$
-
-```{r}
-#| echo: true
-#| eval: false
-t.test(a, b, var.equal = TRUE)
-```
-
-```{r}
-indep_out <- t.test(a, b, var.equal = TRUE)
-indep_tidy <- broom::tidy(indep_out) |>
-  mutate(estimate = round(estimate, 2), statistic = round(statistic, 2),
-         conf.low = round(conf.low, 2), conf.high = round(conf.high, 2),
-         p.value = fmt_p(p.value))
-
-knitr::kable(
-  indep_tidy[, c("estimate", "statistic", "parameter", "p.value", "conf.low", "conf.high")],
-  col.names = c("Mean difference", "t", "df", "p", "95% CI lower", "95% CI upper"),
-  caption = "Independent-samples t-test (pooled) on bird species, Group A minus Group B."
-)
-
-se_diff  <- sp * sqrt(1/n_a + 1/n_b)
-tcrit_8  <- qt(0.975, df = n_a + n_b - 2)
-d_indep  <- mean_difference / sp
-```
-
-The $t$ computed from the formula is $`r sprintf("%.2f", t)`$, and the $t$ from `t.test()` in the table matches it. R also reports $df = `r indep_out$parameter`$, $p `r fmt_p_eq(indep_out$p.value)`$, and the 95% confidence interval for the difference. The $p$-value is above 0.05, so we fail to reject $H_0$.
-
-@tbl-6sign-order shows that reversing the order of subtraction flips the sign of the difference and of $t$ and leaves $p$ unchanged.
-
-| Group 1 $-$ Group 2 | Difference in means | $t$ | Reads as |
-|-----------------|-------------|----|---------------------------|
-| A $-$ B (removed minus intact) | $`r sprintf("%.1f", mean(a))` - `r sprintf("%.1f", mean(b))` = `r sprintf("%.1f", mean_difference)`$ | $`r sprintf("%.2f", t)`$ | Sites without a hedgerow averaged fewer species |
-| B $-$ A (intact minus removed) | $`r sprintf("%.1f", mean(b))` - `r sprintf("%.1f", mean(a))` = +`r sprintf("%.1f", -mean_difference)`$ | $+`r sprintf("%.2f", -t)`$ | Sites with a hedgerow averaged more species |
-
-: The bird species data subtracted in each order. {#tbl-6sign-order}
-
-**Confidence interval.** The recipe is the same as before, the estimate plus or minus $t_{crit}$ times its standard error. The estimate is $\bar{x}_A - \bar{x}_B$, and its standard error, $SE_\text{diff} = s_p\sqrt{1/n_A + 1/n_B}$, is the denominator of the $t$ just computed. With $t_{crit}$ from the $t$ distribution with $df = `r n_a + n_b - 2`$:
-
-$$(\bar{x}_A - \bar{x}_B) \pm t_{crit} \cdot SE_\text{diff} = `r sprintf("%.2f", mean_difference)` \pm `r sprintf("%.2f", tcrit_8)` \times `r sprintf("%.2f", se_diff)` = [`r sprintf("%.2f", indep_out$conf.int[1])`, `r sprintf("%.2f", indep_out$conf.int[2])`]$$
-
-This is the interval R reports in the table above. It is the 95% CI for the effect, the mean difference in bird species between the two groups.
-
-Cohen's $d$ for two independent groups divides the mean difference by the pooled standard deviation, $\text{Cohen's } d = (\bar{x}_A - \bar{x}_B)/s_p$. Here $s_p = 2.04$, so Cohen's $d = -2.6/2.04 = -1.28$. Sites without a hedgerow averaged 1.28 pooled standard deviations fewer bird species than sites with one.
-
-@tbl-6card-indep summarizes the independent-samples $t$-test.
-
-+:---------------+:-------------------------------------------------------------------------------+
-| Purpose        | Do two separate groups differ on average?                                      |
-|                |                                                                                |
-|                | Different units in each group                                                  |
-+----------------+--------------------------------------------------------------------------------+
-| Hypotheses     | $H_0: \mu_A = \mu_B$                                                           |
-|                |                                                                                |
-|                | $H_a: \mu_A \neq \mu_B$                                                        |
-+----------------+--------------------------------------------------------------------------------+
-| Assumptions    | Approximately normal within each group                                         |
-|                |                                                                                |
-|                | Similar spread in both groups (pooled version)                                 |
-|                |                                                                                |
-|                | When the spreads clearly differ, use Welch's version                           |
-+----------------+--------------------------------------------------------------------------------+
-| Test statistic | $t = \dfrac{\bar{x}_A - \bar{x}_B}{s_p\sqrt{\dfrac{1}{n_A} + \dfrac{1}{n_B}}}$ |
-|                |                                                                                |
-|                | $s_p = \sqrt{\dfrac{(n_A-1)s_A^2 + (n_B-1)s_B^2}{n_A+n_B-2}}$                  |
-|                |                                                                                |
-|                | $df = n_A + n_B - 2$                                                           |
-+----------------+--------------------------------------------------------------------------------+
-| Report         | $\bar{x}_A - \bar{x}_B$ and 95% CI                                             |
-|                |                                                                                |
-|                | $t(df)$ and $p$                                                                |
-|                |                                                                                |
-|                | Optionally, Cohen's $d = (\bar{x}_A - \bar{x}_B)/s_p$                          |
-+----------------+--------------------------------------------------------------------------------+
-
-: Summary of the independent-samples $t$-test. {#tbl-6card-indep tbl-colwidths="[20,80]"}
-
-@tbl-6three-tests sets the three forms side by side. Each one divides an effect by its standard error. The design decides what counts as the effect and how its standard error is estimated.
-
-| | One-sample | Paired | Independent-samples |
-|---|---|---|---|
-| Design | One sample against a reference value | The same units measured twice | Two separate groups |
-| Effect (numerator, and center of the 95% CI) | $\bar{x} - \mu_0$ | $\bar{d}$ | $\bar{x}_A - \bar{x}_B$ |
-| Standard error (denominator) | $s/\sqrt{n}$ | $s_d/\sqrt{n}$ | $s_p\sqrt{1/n_A + 1/n_B}$ |
-| $df$ | $n - 1$ | $n - 1$ ($n$ = number of pairs) | $n_A + n_B - 2$ |
-| Rejects $H_0$ (two-tailed, $\alpha = 0.05$) when | $\mu_0$ is outside the 95% CI | 0 is outside the 95% CI | 0 is outside the 95% CI |
-| R call | `t.test(x, mu = 50)` | `t.test(after, before, paired = TRUE)` | `t.test(a, b, var.equal = TRUE)` |
-
-: The three $t$-tests compared. {#tbl-6three-tests}
-
-::: {.callout-important title="Results reporting: t-tests"}
-All three forms report the same things in the same order. Each write-up gives the effect and its direction in plain language, the test statistic with its df, $p$, and the 95% CI for the effect. A write-up can add Cohen's $d$, as the independent-samples example does.
+::: {.callout-important title="Results reporting: one-sample t-test"}
+A one-sample write-up gives the effect and its direction in plain language, the test statistic with its df, $p$, and the 95% CI for the effect. It can also add Cohen's $d$.
 
 One-sample, where the effect is the sample mean against the reference value:
 
 > Mean sound level near the highway was `r sprintf("%.1f", tt$estimate)` dB, which did not differ significantly from the 50 dB guideline, $t(9) = `r sprintf("%.2f", tt$statistic)`$, $p `r fmt_p_eq(tt$p.value)`$, 95% CI [`r sprintf("%.2f", tt$conf.int[1])`, `r sprintf("%.2f", tt$conf.int[2])`] dB.
-
-Paired, where the effect is the mean *difference* score:
-
-> Soil moisture increased by `r sprintf("%.2f", full20_out$estimate)` percentage points after restoration, $t(19) = `r sprintf("%.2f", full20_out$statistic)`$, $p `r fmt_p_eq(full20_out$p.value)`$, 95% CI [`r sprintf("%.2f", full20_out$conf.int[1])`, `r sprintf("%.2f", full20_out$conf.int[2])`] percentage points.
-
-Independent-samples, where the effect is the difference between two group means:
-
-> Bird species richness did not differ significantly between sites without a hedgerow and sites with one, mean difference $`r sprintf("%.2f", mean_difference)`$ species, $t(8) = `r sprintf("%.2f", indep_out$statistic)`$, $p `r fmt_p_eq(indep_out$p.value)`$, 95% CI [`r sprintf("%.2f", indep_out$conf.int[1])`, `r sprintf("%.2f", indep_out$conf.int[2])`] species, Cohen's $d = `r sprintf("%.2f", d_indep)`$.
-
-Note the paired write-up never mentions the before and after means separately. The difference score *is* the unit of analysis, so that single number plus its CI is the whole result.
 :::
 
 ## Simulating data for $t$-tests
@@ -870,39 +552,375 @@ The $p$-values in @fig-6flatp are flat, as they should be when $H_0$ is true. Un
 
 The first bar holds the `r sum(save_ps < 0.05)` $p$-values below 0.05. Each one is a test that rejected a true $H_0$, a Type I error. Together they make up about 5% of the 1,000, which is the $\alpha$ we chose.
 
-### Simulating paired and independent-samples tests
+## Parametric vs. nonparametric tests {#sec-6nonparametric}
 
-The paired and independent-samples cases behave the same way, because they use the same $t$ calculation on different inputs. A paired test runs a one-sample $t$ on the difference scores. An independent-samples test uses the pooled standard error in the denominator. Simulate either one under $H_0$ and you get the same two pictures: a $t$ distribution centered on zero, and a flat $p$ distribution.
+The one-sample $t$-test needs a continuous outcome that is roughly normal. This section covers what to do when that assumption isn't met.
 
-@sec-5simpower simulated 1,000 experiments with a real difference of 2.5 points (two groups of 10, SD 5, so Cohen's $d = 0.5$) and counted how often $p < 0.05$ to estimate power. @fig-6simtrueps shows the 1,000 $p$-values from the same design, with the group means set at 10 and 12.5.
+Every test needs a known null distribution for its test statistic (@sec-inference), because that is the shape we compare our result against to get a $p$-value. A **parametric** test is one whose null distribution we can know only by assuming something specific about the shape of the population the data came from. Every test so far in this book has been parametric.
+
+For the $t$-test, that assumption is normality. The $t$-distribution isn't the shape of the raw data. It's the shape the $t$-statistic takes across repeated samples, and we can only derive it because we assumed the population itself was normal, or relied on the central limit theorem (@sec-3clt) for a large enough sample.
+
+When the distributional assumptions are met, parametric tests generally have the most power (@sec-errors-power) of any test available. However, when distributional assumptions are not met, a parametric test's $p$-value can be too small or too large, and without simulation it is hard to tell which. The worse the departure from the assumed distribution, the larger the possible error.
+
+A **nonparametric test** is a test whose null distribution does not depend on the population having a particular shape, such as normal. These tests still make assumptions, and those assumptions are usually easier to meet than normality.
+
+The **rank** of a value is its position when the data are put in order from smallest to largest (first, second, third, and so on). Many nonparametric tests are run on the ranks instead of the raw values. The median is a familiar statistic that depends only on this ordering. It is the middle value once the data are put in order.
+
+**Rank-based tests also work on ordinal data.** Because the rank-based tests in this chapter and the next only need a rank ordering, they are not limited to interval- or ratio-scale measurements (@sec-1scales) the way a $t$-test is. A $t$-test needs a mean, which requires numbers where the *distance* between values means something. Plenty of environmental data doesn't work that way: a water-quality rating (poor, fair, good, excellent), a disturbance-severity class, a Likert-style survey response. You can put those in order, but "the average disturbance class was 2.4" isn't meaningful the way "the average pH was 6.8" is.
+
+**Nonparametric alternatives to $t$-tests.** Your outcome is still continuous, but it's skewed, has outliers, or your sample is too small to trust normality. The **Wilcoxon signed-rank test** [@Wilcoxon1945] answers the same question as the one-sample $t$-test without assuming normality, and @sec-6signedrank runs it next. @sec-twosample adds its paired version and the **Mann-Whitney-Wilcoxon test** [@MannWhitney1947], the alternative to the independent-samples $t$-test.
+
+We'll state the assumptions explicitly for each test as we go through them.
+
+## The Wilcoxon signed-rank test for one sample {#sec-6signedrank}
+
+A former industrial lot has been remediated, and the owners want to show that lead in its soil is now below 200 ppm, the residential screening level for lead in soil set by the US Environmental Protection Agency (EPA) [CITE]. A field team collects 10 composite soil samples spread across the lot. The data in this example are invented.
 
 ```{r}
-save_ps <- numeric(1000)
-for (i in 1:1000) {
-  condition_A <- rnorm(10, 10, 5)
-  condition_B <- rnorm(10, 12.5, 5)
-  save_ps[i] <- t.test(condition_A, condition_B, var.equal = TRUE)$p.value
-}
+lead <- c(163, 118, 186, 410, 151, 194, 142, 178, 197, 170)
+
+knitr::kable(
+  data.frame(Sample = 1:10, `Lead (ppm)` = lead, check.names = FALSE),
+  caption = "Lead in 10 composite soil samples from the remediated lot."
+)
+```
+
+The owners need to show the lead level is *below* 200 ppm. A level at or above 200 ppm leads to the same action as no result, because either way the lot isn't cleared for residential use. The team set that direction before sampling, so the test is one-tailed (@sec-5tails).
+
+The section runs the one-sample $t$-test, checks its assumption, runs the Wilcoxon signed-rank test on the same 10 samples, and then compares the two verdicts.
+
+**Step 1: run the one-sample $t$-test.**
+
+-   **Null ($H_0$):** mean lead is at or above the screening level, $\mu \geq 200$ ppm.
+
+-   **Alternative ($H_a$):** mean lead is below the screening level, $\mu < 200$ ppm.
+
+```{r}
+#| echo: true
+#| eval: false
+t.test(lead, mu = 200, alternative = "less")
 ```
 
 ```{r}
-#| label: fig-6simtrueps
-#| fig-cap: "1,000 simulated $p$-values ($n = 10$ per group) when there is a true difference."
-#| fig-alt: "Histogram of 1000 simulated p-values from samples of size 10 with a real underlying difference. Unlike the flat null histogram, this one is right-skewed, with the tallest bars near zero and progressively shorter bars moving toward 1."
-hist_p(save_ps)
+lead_t <- t.test(lead, mu = 200, alternative = "less")
+
+knitr::kable(
+  data.frame(Mean = round(mean(lead), 1), t = round(unname(lead_t$statistic), 2),
+             df = unname(lead_t$parameter), p = fmt_p(lead_t$p.value)),
+  caption = "One-sample t-test: lead against the 200 ppm screening level (one-tailed)."
+)
 ```
 
-With a real difference, the $p$-values pile up near 0, while under $H_0$ in @fig-6flatp they spread evenly from 0 to 1. Here $H_0$ is false, so rejecting it is a correct decision, not a Type I error. The first bar holds the `r sum(save_ps < 0.05)` experiments that rejected $H_0$, and their share of the 1,000, `r round(100 * mean(save_ps < 0.05), 1)`%, estimates the design's power. The exact power for this design, computed from the $t$ distribution, is `r round(100 * power.t.test(n = 10, delta = 2.5, sd = 5, strict = TRUE)$power)`%. The other `r sum(save_ps >= 0.05)` missed a difference that was really there. Each of these is a Type II error (@sec-errors-power). @sec-errors-power showed how a larger sample raises power.
+The mean, `r sprintf("%.1f", mean(lead))` ppm, is below 200, but $t(9) = `r sprintf("%.2f", lead_t$statistic)`$ and the one-tailed $p$ is `r sprintf("%.3f", lead_t$p.value)`. The $t$-test can't show that mean lead is below the screening level.
+
+**Step 2: wait, we forgot to check the assumption.** The check belongs before the test, so that the result can't influence which test you choose. The one-sample $t$-test assumes the outcome is roughly normal (@sec-6assumptions). @fig-6lead-hist shows the 10 samples.
+
+```{r}
+#| label: fig-6lead-hist
+#| fig-cap: "Lead in 10 composite soil samples. Nine samples are between 118 and 197 ppm. The tenth, 410 ppm, is more than twice the 200 ppm screening level (magenta dashed line)."
+#| fig-alt: "Histogram of lead in 10 soil samples, in bins 25 ppm wide. Nine samples fall between 100 and 200 ppm, most of them between 150 and 200. A magenta dashed vertical line marks 200 ppm. One sample stands alone at about 410 ppm, far to the right of the others."
+
+ggplot(tibble(lead = lead), aes(x = lead)) +
+  geom_histogram(binwidth = 25, boundary = 100, color = "white", fill = "#008cff") +
+  geom_vline(xintercept = 200, colour = "magenta", linetype = "dashed", linewidth = 0.8) +
+  scale_x_continuous(breaks = seq(100, 425, 50)) +
+  scale_y_continuous(breaks = 0:4) +
+  labs(x = "Lead (ppm)", y = "Number of samples")
+```
+
+```{r}
+lead_sw <- shapiro.test(lead)
+
+knitr::kable(
+  data.frame(Statistic = round(unname(lead_sw$statistic), 2), p = fmt_p(lead_sw$p.value)),
+  caption = "Shapiro-Wilk normality test on the lead samples."
+)
+```
+
+The Shapiro-Wilk test rejects normality ($p `r fmt_p_eq(lead_sw$p.value)`$), and the histogram shows why. One sample, 410 ppm, is far from the other nine. With $n = 10$, the central limit theorem (@sec-3clt) can't be relied on to make the sample mean close to normal.
+
+The 410 sample also explains the large $p$-value. Its distance from the mean counts at full size in $s$. With all 10 samples, $s = `r sprintf("%.1f", sd(lead))`$ ppm. The other nine samples alone have $s = `r sprintf("%.1f", sd(lead[lead != 410]))`$ ppm. A larger $s$ makes the standard error larger, and that pulls $t$ toward 0. The $t$-test's $p$-value can't be trusted for these data, so we turn to the Wilcoxon signed-rank test.
+
+**Step 3: run the Wilcoxon signed-rank test.** The signed-rank test asks about the median instead of the mean.
+
+-   **Null ($H_0$):** median lead is at or above the screening level, 200 ppm.
+
+-   **Alternative ($H_a$):** median lead is below the screening level.
+
+**How it works.** Subtract 200 from each sample. A negative difference means the sample is below the screening level. The test ranks the *absolute* differences from smallest to largest, ignoring the sign. Then it adds up the ranks of the positive differences, the samples above 200 ppm. That sum is $V$.
+
+If the median is really at 200 ppm, a sample's rank (how far it is from 200) has nothing to do with whether it is above or below 200. If the median is below 200, most differences are negative, and $V$ is small.
+
+**Its assumption.** The signed-rank test does not need normality. It assumes the values are symmetric around their median, which is a milder assumption. These data strain it too, because the 410 sample sits far out on one side. We'll run the test anyway, because the 410 sample counts only as the top rank. It would have the same rank at 4,000 ppm. Step 4 comes back to this sample.
+
+```{r}
+lead_diff <- lead - 200
+lead_rank <- rank(abs(lead_diff))
+
+knitr::kable(
+  data.frame(Sample = 1:10, `Lead (ppm)` = lead, `Lead - 200` = lead_diff,
+             `Abs. difference` = abs(lead_diff), Rank = lead_rank,
+             Sign = ifelse(lead_diff > 0, "+", "-"), check.names = FALSE),
+  caption = "Ranking the lead samples' distances from 200 ppm to calculate V."
+)
+```
+
+Only one difference is positive, the 410 sample's $+210$, and it has rank 10. So $V = 10$.
+
+```{r}
+#| echo: true
+#| eval: false
+wilcox.test(lead, mu = 200, alternative = "less")
+```
+
+```{r}
+lead_w <- wilcox.test(lead, mu = 200, alternative = "less")
+
+knitr::kable(
+  data.frame(`Statistic (V)` = unname(lead_w$statistic), p = fmt_p(lead_w$p.value), check.names = FALSE),
+  caption = "Wilcoxon signed-rank test: lead against the 200 ppm screening level (one-tailed)."
+)
+```
+
+**How the null distribution of $V$ is built.** Under $H_0$, with the median at 200 ppm, each sample is equally likely to be above or below 200, whatever its rank. With 10 samples there are $2^{10} = 1{,}024$ equally likely sign patterns. Each pattern gives one value of $V$, and listing all 1,024 gives the exact null distribution of $V$ in @fig-6lead-null. No new samples are collected to build it.
+
+```{r}
+#| label: fig-6lead-null
+#| fig-cap: "Exact null distribution of the signed-rank statistic V, from all 1,024 equally likely sign patterns of the 10 ranked lead differences. The test is one-tailed, so the 5% rejection region is in the lower tail only. The observed V = 10 equals the critical value, so it is in the rejection region."
+#| fig-alt: "Histogram of the 1,024 values of V from every possible sign pattern, bell-shaped and centered near 27.5, ranging from 0 to 55. Bars at or below 10 are shaded red, with a red vertical line labeled crit equals 10, solid up to the top of the bars beside it and thin dashed above. A lime-green dotted line marks the observed V of 10, on the critical line."
+
+lead_null <- apply(expand.grid(rep(list(0:1), 10)), 1, function(s) sum(lead_rank[s == 1]))
+v_vals <- sort(unique(lead_null))
+lead_crit <- max(v_vals[sapply(v_vals, function(v) mean(lead_null <= v)) <= .05])
+p_exact_lead <- mean(lead_null <= 10)
+edge <- lead_crit + 0.5
+top <- max(table(lead_null))
+bar_h <- max(sum(lead_null == lead_crit), sum(lead_null == lead_crit + 1))
+
+ggplot(tibble(V = lead_null, region = lead_null <= lead_crit), aes(x = V, fill = region, alpha = region)) +
+  geom_histogram(binwidth = 1, boundary = edge, closed = "left", colour = "white") +
+  scale_fill_manual(values = c(`FALSE` = "#008cff", `TRUE` = "red"), guide = "none") +
+  scale_alpha_manual(values = c(`FALSE` = 1, `TRUE` = .35), guide = "none") +
+  annotate("segment", x = edge, xend = edge, y = 0, yend = bar_h, colour = "red", linewidth = 0.8) +
+  annotate("segment", x = edge, xend = edge, y = bar_h, yend = top * 1.08,
+           colour = "red", linetype = "dashed", linewidth = 0.6) +
+  annotate("text", x = edge, y = top * 1.13, label = paste0("crit = ", lead_crit), colour = "red", size = 3.8) +
+  annotate("segment", x = 10, xend = 10, y = 0, yend = top * 0.9,
+           colour = "limegreen", linetype = "dotted", linewidth = 1.6) +
+  annotate("text", x = 9.2, y = top * 0.95, label = "observed\nV = 10",
+           colour = "#1E9E1E", hjust = 1, size = 3.6, lineheight = 0.9) +
+  labs(x = "V (sum of positive ranks)", y = "Number of sign patterns (out of 1,024)")
+```
+
+A $V$ of 10 or less comes from `r sum(lead_null <= 10)` of the 1,024 patterns, so the exact one-tailed $p$ is `r sum(lead_null <= 10)`/1,024 = `r sprintf("%.3f", p_exact_lead)`, the value R reported. The critical value is `r lead_crit`, so the observed $V$ is in the rejection region, and the test rejects $H_0$. The median lead level is significantly below 200 ppm.
+
+Nothing in this null distribution assumed a shape for lead in soil. The only inputs were the 10 ranks and the 50/50 sign rule from $H_0$.
+
+**Step 4: compare the verdicts.** On the same 10 samples, the one-sample $t$-test gives $p = `r sprintf("%.3f", lead_t$p.value)`$ and the signed-rank test gives $p = `r sprintf("%.3f", lead_w$p.value)`$. The difference comes from the 410 sample, which counts at full size in the $t$-test and only as rank 10 in the signed-rank test.
+
+The two tests also answer different questions. The signed-rank result says the *median* sample is below 200 ppm. It does not say the whole lot is below 200 ppm. One sample is more than twice the screening level, and neither test changes that. Which center matters depends on the decision. If the decision depends on average exposure across the lot, the mean is the quantity to test, and a high sample raises the mean.
+
+A sample like the 410 needs follow-up whatever either test says, for example more samples around where it was collected. Ranking reduced its effect on the test, but the sample is still in the data. Dropping it because it looks like an outlier would hide the one result on the lot that most needs a second look.
+
+@tbl-6card-signedrank summarizes the Wilcoxon signed-rank test.
+
++:---------------+:-----------------------------------------------------------------------------------+
+| Purpose        | Is the center of the values different from a reference value?                      |
+|                |                                                                                    |
+|                | One sample, or paired differences, too skewed to trust $t$                         |
++----------------+------------------------------------------------------------------------------------+
+| Hypotheses     | $H_0$: the median equals the reference value (for paired data, the median          |
+|                | difference is 0)                                                                   |
+|                |                                                                                    |
+|                | $H_a$: it differs (one-tailed: it is below, or above)                              |
++----------------+------------------------------------------------------------------------------------+
+| Assumptions    | Values, or differences, symmetric about their median (milder than normal)          |
++----------------+------------------------------------------------------------------------------------+
+| Test statistic | Subtract the reference value from each value (paired data: use the differences)    |
+|                |                                                                                    |
+|                | $V$ = sum of the ranks of the positive distances                                   |
+|                |                                                                                    |
+|                | Zeros drop out                                                                     |
++----------------+------------------------------------------------------------------------------------+
+| Report         | Direction and the median                                                           |
+|                |                                                                                    |
+|                | $V$ and $p$                                                                        |
+|                |                                                                                    |
+|                | The number of nonzero values                                                       |
++----------------+------------------------------------------------------------------------------------+
+
+: Summary of the Wilcoxon signed-rank test. {#tbl-6card-signedrank tbl-colwidths="[20,80]"}
+
+@sec-7signedrank runs the same test on paired differences.
+
+## Categorical data: the chi-square tests {#sec-6chisquare}
+
+Every test so far in this chapter needs an outcome you can at least put in order (@sec-1scales). But a lot of environmental data isn't continuous at all: a site either has an invasive species or it doesn't; a stream sample either exceeds a safety threshold or it doesn't; a plot falls into one land-cover category, not a number line. Counts in categories need a different kind of test. The **chi-square ($\chi^2$) tests** [@Pearson1900] compare the count observed in each category with the count expected under $H_0$.
+
+The $z$ and $t$ curves are shortcuts. Each one approximates a null distribution we could also build by simulation, and each is accurate only under its conditions, such as normality for $t$. When that condition failed in @sec-6signedrank, the signed-rank test skipped the curve and listed every possible arrangement of the ranks instead. The chi-square curve is another shortcut, this one for a statistic built from counts.
+
+The **chi-square distribution** is the family of curves that the $\chi^2$ statistic approximately follows when $H_0$ is true and the expected counts (the counts $H_0$ predicts for each category, defined below) are large enough. The test compares its statistic with this distribution. The symbol $\chi^2$ is used for both the statistic and the distribution, the way $t$ is. Because $\chi^2$ adds up squared gaps between observed and expected counts, it can never be negative, and a mismatch in either direction makes it bigger. A $\chi^2$ near 0 means the counts match the expectation closely, so only the upper tail counts against $H_0$. Like $t$, the chi-square distribution has one curve for each number of degrees of freedom (@fig-6chisq-shapes). With few degrees of freedom it is sharply right-skewed, and as $df$ grows it shifts right and becomes more symmetric.
+
+```{r}
+#| label: fig-6chisq-shapes
+#| fig-cap: "Chi-square distributions with 2, 4 and 8 degrees of freedom. Chi-square is never negative and is right-skewed. As df increases, the distribution shifts right and becomes more symmetric."
+#| fig-alt: "Three overlaid density curves for chi-square distributions with 2, 4 and 8 degrees of freedom, each a different color. The curve with 2 degrees of freedom starts highest, at 0.5, and falls steadily to the right. The curves with 4 and 8 degrees of freedom start at zero, rise to a peak, and trail off to the right in a long tail. As degrees of freedom increase, the peak shifts right, flattens, and the curve becomes more symmetric."
+
+x_shapes <- seq(0.01, 20, length.out = 500)
+chisq_shapes <- expand.grid(x = x_shapes, df = c(2, 4, 8))
+chisq_shapes$density <- dchisq(chisq_shapes$x, chisq_shapes$df)
+chisq_shapes$df <- factor(chisq_shapes$df, labels = paste0("df = ", c(2, 4, 8)))
+
+ggplot(chisq_shapes, aes(x, density, color = df)) +
+  geom_line(linewidth = 1) +
+  scale_colour_manual(values = c("#008cff", "#10377f", "#9a7b00")) +
+  labs(x = expression(chi^2), y = "Density", color = NULL)
+```
+
+@fig-6chisq-crit shows what the rejection region looks like in practice, using the goodness-of-fit example we'll run below, which has $df = 3$. The critical value at $\alpha = 0.05$ is `r round(qchisq(.95, 3), 2)`. When $H_0$ is true, a statistic falls beyond that point (the shaded region) 5% of the time.
+
+```{r}
+#| label: fig-6chisq-crit
+#| fig-cap: "The chi-square distribution with df = 3. The shaded region marks the rejection region at $\\alpha = 0.05$ (critical value 7.81)."
+#| fig-alt: "A blue dot-dash chi-square curve with 3 degrees of freedom, rising steeply from zero to a peak near 1 and then trailing off to the right. A red vertical line labeled crit equals 7.81 marks the critical value, solid up to the curve and thin dashed above it, and the thin tail to its right is shaded red."
+
+crit <- qchisq(.95, 3)
+x3 <- seq(0.01, 16, length.out = 500)
+df3 <- tibble(x = x3, density = dchisq(x3, 3))
+
+ggplot(df3, aes(x, density)) +
+  geom_area(data = filter(df3, x >= crit), fill = "red", alpha = 0.18) +
+  geom_line(colour = "blue", linetype = "dotdash", linewidth = 1.1) +
+  annotate("segment", x = crit, xend = crit, y = 0, yend = dchisq(crit, 3),
+           colour = "red", linewidth = 0.8) +
+  annotate("segment", x = crit, xend = crit, y = dchisq(crit, 3), yend = max(df3$density) * 1.02,
+           colour = "red", linetype = "dashed", linewidth = 0.6) +
+  annotate("text", x = crit, y = max(df3$density) * 1.07,
+           label = paste0("crit = ", round(crit, 2)), colour = "red", size = 4.2) +
+  labs(x = expression(chi^2*" (df = 3)"), y = "Density")
+```
+
+For the signed-rank test in @sec-6signedrank, listing every possible arrangement of the ranks under $H_0$ gave the exact null distribution. For the chi-square tests, the chi-square curve approximates the null distribution of the statistic, and the approximation is good only when expected counts are large enough. Each chi-square test therefore comes with an expected-count rule.
+
+There are two chi-square tests. The goodness-of-fit test, below, works with one categorical variable. The test of independence, in @sec-7independence, works with two.
+
+### The chi-square goodness-of-fit test {#sec-6gof}
+
+The **chi-square goodness-of-fit test** checks how well (the "goodness") the observed counts for one categorical variable match (the "fit") the counts expected under a stated pattern. The expectation can come from a historical baseline, a theory, or an assumption that every category is equally likely. A small chi-square statistic means a good fit, with observed counts close to expected. A large one means a poor fit, with observed counts far from expected.
+
+A state wildlife agency has historically found fish evenly distributed across four zones of a lake, 25% in each. The counts in this example are invented. This year's survey of 200 fish found between 38 and 61 fish per zone. @fig-6gofdesign lays out the structure, which differs from every design so far in this book.
+
+```{r}
+#| label: fig-6gofdesign
+#| fig-cap: "A goodness-of-fit design. Observed counts in each zone are compared against the counts expected under a stated pattern."
+#| fig-alt: "Study design schematic. Variable: lake zone, four zones. A row of observed counts, 38, 61, 52 and 49, compared against a dashed row of expected counts of 50 each. What is counted: 200 fish sorted into zones."
+#| fig-asp: 0.40
+#| out-width: "100%"
+
+design_gof("Lake zone (4 zones)",
+           c("Zone A", "Zone B", "Zone C", "Zone D"), c("38", "61", "52", "49"),
+           rep("50", 4), "200 fish, sorted into zones",
+           "Do the observed counts match the expected pattern?")
+```
+
+Every other test so far has had a dependent variable measured on each unit, usually compared across groups that an independent variable defines. Here there is only one variable, lake zone, and nothing is measured on the fish beyond which zone they turned up in. The counts *are* the data, and the comparison is against an expectation rather than against another group.
+
+```{r}
+observed_gof <- c(A = 38, B = 61, C = 52, D = 49)
+
+knitr::kable(
+  data.frame(Zone = names(observed_gof), Observed = as.numeric(observed_gof)),
+  caption = "Observed fish counts by lake zone (n = 200)."
+)
+```
+
+**The question.** Does this year's distribution across zones differ from the historical 25%-each pattern, or is this the kind of unevenness you'd expect from random sampling alone?
+
+-   **Null ($H_0$):** the proportions follow the stated pattern, 25% of fish in each zone, as in the historical baseline.
+-   **Alternative ($H_a$):** the proportions do not follow that pattern.
+
+```{r}
+#| echo: true
+#| eval: false
+chisq.test(observed_gof, p = rep(0.25, 4))
+```
+
+```{r}
+gof_test <- chisq.test(observed_gof, p = rep(0.25, 4))
+gof_tidy <- broom::tidy(gof_test) |>
+  mutate(statistic = round(statistic, 2), p.value = fmt_p(p.value))
+
+knitr::kable(
+  gof_tidy[, c("statistic", "parameter", "p.value")],
+  col.names = c("Statistic (χ²)", "df", "p"),
+  caption = "Chi-square goodness-of-fit test."
+)
+```
+
+**Assumption.** The goodness-of-fit test makes no assumption about the shape of your data, since categories aren't numbers. It does require expected counts of about 5 or more in each category [@Cochran1954; @Larntz1978]. The 5 is a conventional rule of thumb, not a value computed from these data or compared to a critical value. The rule tells you whether the chi-square curve is a trustworthy approximation. Check it before you run the test.
+
+The **expected count** for a category is the total count times the probability $H_0$ gives that category. This is the expected-value idea from @sec-probability applied to counts. Here, the expected count per zone is $200 \times 0.25 = 50$, comfortably above the minimum of 5. When expected counts are too small, a different method (like Fisher's exact test) is more appropriate.
+
+**$\chi^2$ adds one term per category.** For each category, subtract the expected count from the observed count, square the difference, and divide by the expected count. Then add these terms across categories: $\chi^2 = \sum \frac{(O-E)^2}{E}$.
+
+```{r}
+expected_gof <- rep(200 * 0.25, 4)
+contrib_gof <- unname((observed_gof - expected_gof)^2 / expected_gof)
+
+knitr::kable(
+  data.frame(Zone = names(observed_gof), Observed = as.numeric(observed_gof),
+             Expected = expected_gof, Contribution = round(contrib_gof, 2)),
+  caption = "Chi-square contribution by zone."
+)
+```
+
+Summing the last column gives R's statistic:
+
+$$\chi^2 = 2.88+2.42+0.08+0.02 = 5.40.$$
+
+For goodness-of-fit, $df = k - 1$, where $k$ is the number of categories. Once three zone counts are known, the fourth is fixed because all four must add to 200, so
+
+$$df = k - 1 = 4 - 1 = 3.$$
+
+With $df = 3$, the critical value at $\alpha = 0.05$ is 7.81 (the same one marked in @fig-6chisq-crit). Our 5.40 falls well short of it.
+
+**Interpretation.** $\chi^2(3) = 5.40$, $p = 0.145$, so the result is not significant. This year's zone counts are consistent with the historical 25%-each pattern.
+
+@tbl-6card-gof summarizes the chi-square goodness-of-fit test.
+
++:---------------+:------------------------------------------------------------------------+
+| Purpose        | Do one categorical variable's counts match a pattern stated in advance? |
++----------------+-------------------------------------------------------------------------+
+| Hypotheses     | $H_0$: the proportions follow the stated pattern                        |
+|                |                                                                         |
+|                | $H_a$: they do not                                                      |
++----------------+-------------------------------------------------------------------------+
+| Assumptions    | Every expected count 5 or more (a pre-check, done before the test)      |
++----------------+-------------------------------------------------------------------------+
+| Test statistic | $\chi^2 = \sum (O-E)^2/E$                                               |
+|                |                                                                         |
+|                | $E = n \times$ stated proportion                                        |
+|                |                                                                         |
+|                | $df = k - 1$, where $k$ is the number of categories                     |
++----------------+-------------------------------------------------------------------------+
+| Report         | $\chi^2(df)$ and $p$                                                    |
+|                |                                                                         |
+|                | Which categories came in above or below their expected counts           |
++----------------+-------------------------------------------------------------------------+
+
+: Summary of the chi-square goodness-of-fit test. {#tbl-6card-gof tbl-colwidths="[20,80]"}
 
 ## Chapter Summary
 
-**Why it matters.** The $t$-test measures a signal against the noise around it. ANOVA, regression, and the rest of the course use the same logic.
+**Why it matters.** A one-sample test asks whether one sample departs from a reference value. The $t$-test handles means, a rank-based test handles small samples too skewed to trust $t$, and the chi-square goodness-of-fit test handles counts in categories. The $t$ and chi-square curves are shortcuts that hold only under their conditions. @sec-twosample uses the same three kinds of test to compare two conditions.
 
 **Core ideas**
 
 -   **Signal over noise.** A difference is only impressive relative to the variability around it. Every $t$ statistic is a ratio: the effect you observed on top, an estimate of how much that effect could vary by chance on the bottom.
--   **Three forms, one idea.** The one-sample, paired, and independent-samples $t$-tests differ in how they compute the effect and its standard error, but all three ask whether an observed difference is large compared to its own standard error. The paired test is the one-sample test applied to difference scores.
 -   **Why $t$ and not $z$.** When the population SD $\sigma$ is unknown, we estimate it with $s$, which adds uncertainty. The $t$ distribution accounts for that with heavier tails than the normal, and it approaches the normal as degrees of freedom grow.
--   **Assumptions come in two kinds.** *Independence and a sound study design* apply to every test in this book and are assumed from here on. The *test-specific* assumption is approximate normality: of the outcome (one-sample), of the difference scores (paired), or of each group (independent samples). The pooled independent-samples test also assumes similar variances.
+-   **Assumptions come in two kinds.** *Independence and a sound study design* apply to every test in this book and are assumed from here on. The *test-specific* assumption of the one-sample $t$-test is approximate normality of the outcome.
 -   **How worried to be depends on $n$.** Thanks to the central limit theorem, a $t$-test's $p$-values stay close to correct with non-normal data once samples are reasonably large. $t$-tests are least trustworthy when samples are small *and* skewed, which describes a lot of environmental field data. Plot your data first, and treat a Shapiro-Wilk result as evidence rather than permission to proceed, since it has the least power with small samples, when a violation matters most.
 -   **The tail choice changes $p$ for the same data.** For the highway noise example, $t(9) = 1.94$ gives a one-tailed $p$ of 0.042 and a two-tailed $p$ of 0.084. Decide which you need before seeing the result, using the rule from Sections [-@sec-4whichtail] and [-@sec-5tails].
+-   **Every curve is a shortcut.** The $t$ and chi-square curves approximate null distributions we could build by simulation, and each is accurate only under its conditions. For $t$ that is normality, and for chi-square it is large enough expected counts. A rank-based test skips the curve and lists every arrangement of the ranks instead.
+-   **A skewed outcome can change the verdict.** When the outcome is too skewed to trust $t$, the Wilcoxon signed-rank test ranks each value's distance from the reference value. In the lead example, the $t$-test gave $p = 0.365$ and the signed-rank test gave $p = 0.042$, because the 410 ppm sample counted at full size in $t$ and only as the top rank in the signed-rank test. That sample still needed follow-up.
+-   **Goodness of fit compares counts with a stated pattern.** The chi-square goodness-of-fit test takes one categorical variable and asks whether its observed counts match the counts the pattern predicts.
