@@ -522,9 +522,45 @@ d80_n10 <- power.t.test(n = 10, sd = 1, sig.level = 0.05, power = 0.80, strict =
 
 The test detected the 2.5-point difference in about `r round(power_n10 * 100)`% of the 1,000 experiments. The proportion of simulated experiments that reject $H_0$ estimates the design's power, the probability that the test detects a real difference of this size. With $n = 10$ per group, the test misses this medium-sized effect in about `r 100 - round(power_n10 * 100)`% of experiments.
 
+### What the $p$-values look like
+
+@fig-5pdists shows the 1,000 $p$-values from this simulation next to 1,000 from the same design with no real difference, where both groups come from a population with mean 65.
+
+```{r}
+p_effect <- p
+p_null <- numeric(1000)
+for(i in 1:1000){
+  A <- rnorm(10, 65, 5)
+  B <- rnorm(10, 65, 5)
+  p_null[i] <- t.test(A,B,var.equal=TRUE)$p.value
+}
+```
+
+```{r}
+#| label: fig-5pdists
+#| fig-cap: "1,000 simulated $p$-values ($n = 10$ per group) with no real difference (left) and with a real 2.5-point difference (right). The first bar in each panel holds the $p$-values below 0.05."
+#| fig-alt: "Two histograms of 1,000 simulated p-values from 0 to 1, on the same vertical scale. Left, no real difference: the bars are all about the same height, including the bar closest to zero. Right, a real 2.5-point difference: the bar closest to zero is by far the tallest, and the bars get shorter moving toward 1."
+#| fig-asp: 0.45
+#| out-width: "100%"
+
+p_dists <- data.frame(
+  p = c(p_null, p_effect),
+  design = factor(rep(c("No real difference", "Real 2.5-point difference"), each = 1000))
+)
+ggplot(p_dists, aes(x = p)) +
+  geom_histogram(breaks = seq(0, 1, .05)) +
+  facet_wrap(~design) +
+  scale_x_continuous(breaks = seq(0, 1, .2)) +
+  labs(x = "Simulated p-value", y = "Count")
+```
+
+With no difference, $H_0$ is true and the $p$-values spread evenly from 0 to 1. When $H_0$ is true, the test rejects at $\alpha = 0.05$ in 5% of samples, at $\alpha = 0.10$ in 10% of samples, and so on for any $\alpha$, so every range of $p$-values 0.05 wide holds about 5% of them. The first bar holds the `r sum(p_null < 0.05)` $p$-values below 0.05. Each one is a test that rejected a true $H_0$, a Type I error.
+
+With a real difference, the $p$-values pile up near 0. Here $H_0$ is false, so rejecting it is a correct decision. The first bar holds the `r sum(p_effect < 0.05)` experiments that rejected $H_0$, the `r round(power_n10 * 100)`% that estimates power. The other `r sum(p_effect >= 0.05)` missed a difference that was really there, and each of these is a Type II error.
+
 ### How power changes
 
-Each of the next three simulations changes one part of the previous design and reruns the 1,000 experiments.
+Starting from the 2.5-point design, each of the next three simulations changes one part of the previous design and reruns the 1,000 experiments.
 
 1.  **Larger $n$.** Doubling to $n=20$ per group divides the standard error of each group mean by $\sqrt{2}$, about 1.41, because the standard error is $\sigma/\sqrt{n}$ and $\sqrt{20}/\sqrt{10} = \sqrt{2}$.
 

@@ -19,21 +19,6 @@ library(tidyverse)
 fmt_p <- function(p) ifelse(p < .001, "< 0.001", formatC(p, digits = 3, format = "f"))
 fmt_p_eq <- function(p) ifelse(p < .001, "< 0.001", paste("=", formatC(p, digits = 3, format = "f")))
 
-# Histogram helpers for the simulation section, so those figures match the
-# rest of the book instead of falling back to base graphics.
-hist_t <- function(ts, title = NULL) {
-  ggplot(data.frame(t = ts), aes(x = t)) +
-    geom_histogram(bins = 30) +
-    labs(x = "Simulated t", y = "Count", title = title)
-}
-
-hist_p <- function(ps, title = NULL) {
-  ggplot(data.frame(p = ps), aes(x = p)) +
-    geom_histogram(breaks = seq(0, 1, .05)) +
-    scale_x_continuous(breaks = seq(0, 1, .1)) +
-    labs(x = "Simulated p-value", y = "Count", title = title)
-}
-
 # Critical values of a discrete statistic: the most extreme values whose tail
 # share is at most .025. Taken from the exact null (every sign pattern or every
 # split, which the simulation approximates). A raw quantile() can return a value
@@ -511,46 +496,6 @@ One-sample, where the effect is the sample mean against the reference value:
 
 > Mean sound level near the highway was `r sprintf("%.1f", tt$estimate)` dB, which did not differ significantly from the 50 dB guideline, $t(9) = `r sprintf("%.2f", tt$statistic)`$, $p `r fmt_p_eq(tt$p.value)`$, 95% CI [`r sprintf("%.2f", tt$conf.int[1])`, `r sprintf("%.2f", tt$conf.int[2])`] dB.
 :::
-
-## Simulating data for $t$-tests
-
-Earlier in this chapter we simulated $t$ under $H_0$ and saw its null distribution in @fig-6t-sim. The same kind of simulation also gives a $p$-value for each repetition, and those $p$-values show what a test does when $H_0$ is true and when it is false.
-
-Simulating under conditions you choose shows how sampling error affects results for a given sample size, expected difference, and amount of variation. @tbl-5power-sims shows power estimated the same way, with each estimate checked against the exact power computed from the $t$ distribution.
-
-### Simulating a one-sample $t$-test
-
-A simulation has two steps.
-
-1.  Decide what the population looks like. Here each sample is 30 sites, with values drawn from a normal distribution with mean 50 and SD 25.
-2.  Draw one sample from that population, run the $t$-test, and save the statistics you care about ($t$ and $p$). Repeat 1,000 times and look at how they are distributed.
-
-Every test compares the sample mean to $\mu_0 = 50$, which is also the true population mean, so $H_0$ is true in every repetition. @fig-6flatp shows the 1,000 $p$-values it produces.
-
-```{r}
-# steps to create fake data from a distribution
-# and conduct t-tests on the simulated data
-save_ps <- numeric(1000)
-save_ts <- numeric(1000)
-for (i in 1:1000) {
-  my_sample <- rnorm(n = 30, mean = 50, sd = 25)
-  t_test <- t.test (my_sample, mu = 50)
-  save_ps[i] <- t_test$p.value
-  save_ts[i] <- t_test$statistic
-}
-```
-
-```{r}
-#| label: fig-6flatp
-#| fig-cap: "1,000 simulated $p$-values from samples of 30 when $H_0$ is true. The distribution is flat."
-#| fig-alt: "Histogram of 1000 simulated p-values from samples with no true effect, roughly flat across the full range from 0 to 1, with bars of similar height in every bin including the bin closest to zero."
-
-hist_p(save_ps)
-```
-
-The $p$-values in @fig-6flatp are flat, as they should be when $H_0$ is true. Under $H_0$, the critical values are set so that the test rejects at $\alpha = 0.05$ in 5% of samples, at $\alpha = 0.10$ in 10% of samples, and so on for any $\alpha$. A $p$-value falls below 0.05 in 5% of tests and below 0.10 in 10% of tests, so every range of $p$-values 0.05 wide, such as 0 to 0.05 or 0.90 to 0.95, holds about 5% of the tests.
-
-The first bar holds the `r sum(save_ps < 0.05)` $p$-values below 0.05. Each one is a test that rejected a true $H_0$, a Type I error. Together they make up about 5% of the 1,000, which is the $\alpha$ we chose.
 
 ## Parametric vs. nonparametric tests {#sec-6nonparametric}
 

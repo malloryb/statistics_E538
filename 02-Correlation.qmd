@@ -338,50 +338,24 @@ Our standard deviation of 3.03 is easier to read than the variance. The deviatio
 
 Told only that a dataset has a mean of 5 and an SD of 3.0, you can picture values clustered around 5, with a typical spread of about three units either way.
 
-### Mean absolute deviation
+Squaring gives large deviations more weight. In these five scores, a deviation of 4 adds 16 to the sum of squares, and a deviation of 1 adds only 1.
 
-So far we've handled the "differences cancel out" problem by squaring deviations. Another way around the problem is to take the absolute value of each deviation from the mean, so a deviation of $-4$ becomes 4. That way, every difference becomes positive, and when we add them up we don't end up at zero.
-
-@tbl-2absDeviations adds a column of absolute deviations for the same five scores.
-
-```{r}
-#| label: tbl-2absDeviations
-#| tbl-cap: "The same five scores with a column of absolute deviations added."
-
-scores<-1:5
-values<-c(1,2,6,7,9)
-mean_scores<-mean(values)
-Difference_from_Mean<-values-mean_scores
-Absolute_Deviations <- abs(Difference_from_Mean)
-the_df<-data.frame(scores,values,mean=rep(mean_scores,5),Difference_from_Mean,Absolute_Deviations)
-
-the_df <- the_df %>%
-  rbind(c("Sums",round(colSums(the_df[1:5,2:5]),2))) %>%
-  rbind(c("Means",round(colMeans(the_df[1:5,2:5]),2)))
-knitr::kable(the_df)
-
-```
-
-The **mean absolute deviation (MAD)** is the mean of the absolute deviations from the mean. For these five scores the absolute deviations add to 14, so the MAD is $14 / 5 = 2.8$. Like the standard deviation (3.03 here), the MAD measures the typical size of a deviation from the mean, but without squaring. Squaring gives large deviations more weight, so the SD is never smaller than the MAD for the same scores. Squaring is more common because the sum of squares is what ANOVA and regression are built on (Chapters [-@sec-anova] and [-@sec-regression]), but the MAD is easier to read as the average distance from the mean.
-
-R's `mad()` function computes a different statistic, the median absolute deviation, so use `mean(abs(x - mean(x)))` for the MAD.
-
-@tbl-2spread sets the range from @sec-1range beside the three measures from this section, all computed for the same five scores.
+@tbl-2spread sets the range from @sec-1range beside the two measures from this section, all computed for the same five scores.
 
 ```{r}
 #| label: tbl-2spread
-#| tbl-cap: "Four measures of spread for the scores 1, 2, 6, 7 and 9."
+#| tbl-cap: "Three measures of spread for the scores 1, 2, 6, 7 and 9."
 
 spread_x <- c(1, 2, 6, 7, 9)
 spread_dev <- spread_x - mean(spread_x)
 spread_tbl <- data.frame(
-  measure = c("Range", "Variance", "Standard deviation", "Mean absolute deviation"),
+  measure = c("Range", "Variance", "Standard deviation"),
   how = c("largest minus smallest", "mean of squared deviations",
-          "square root of the variance", "mean of absolute deviations"),
+          "square root of the variance"),
   value = as.character(round(c(diff(range(spread_x)), mean(spread_dev^2),
-                               sqrt(mean(spread_dev^2)), mean(abs(spread_dev))), 2)),
-  units = c("data units", "squared units", "data units", "data units"),
-  every = c("No", "Yes", "Yes", "Yes")
+                               sqrt(mean(spread_dev^2))), 2)),
+  units = c("data units", "squared units", "data units"),
+  every = c("No", "Yes", "Yes")
 )
 knitr::kable(spread_tbl,
              col.names = c("Measure", "How it is computed", "Value", "Units", "Uses every score?"))
@@ -696,7 +670,7 @@ ggplot(df,aes(x=move_line,y=total_error))+
 
 In principle, you could find the line that minimizes the sum of squared residuals by trying many lines and comparing their errors, but that is slow. @fig-2minimizeSS tried 25 positions and only moved the line up and down, and a full search would also have to change its slope (how steeply it rises or falls). In practice, we let software identify the line with the smallest total error. R's `lm()` function did this for every regression line drawn in this chapter's figures.
 
-@fig-2corwithLine shows seven $x,y$ pairs with their fitted line. @sec-8byhand returns to these seven points and computes the line's slope and intercept by hand.
+@fig-2corwithLine shows seven $x,y$ pairs with their fitted line.
 
 ```{r}
 #| label: fig-2corwithLine

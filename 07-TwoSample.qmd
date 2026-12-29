@@ -19,21 +19,6 @@ library(tidyverse)
 fmt_p <- function(p) ifelse(p < .001, "< 0.001", formatC(p, digits = 3, format = "f"))
 fmt_p_eq <- function(p) ifelse(p < .001, "< 0.001", paste("=", formatC(p, digits = 3, format = "f")))
 
-# Histogram helpers for the simulation section, so those figures match the
-# rest of the book instead of falling back to base graphics.
-hist_t <- function(ts, title = NULL) {
-  ggplot(data.frame(t = ts), aes(x = t)) +
-    geom_histogram(bins = 30) +
-    labs(x = "Simulated t", y = "Count", title = title)
-}
-
-hist_p <- function(ps, title = NULL) {
-  ggplot(data.frame(p = ps), aes(x = p)) +
-    geom_histogram(breaks = seq(0, 1, .05)) +
-    scale_x_continuous(breaks = seq(0, 1, .1)) +
-    labs(x = "Simulated p-value", y = "Count", title = title)
-}
-
 # Critical values of a discrete statistic: the most extreme values whose tail
 # share is at most .025. Taken from the exact null (every sign pattern or every
 # split, which the simulation approximates). A raw quantile() can return a value
@@ -487,9 +472,11 @@ The worked example compares bird species at ten field-edge sites. Five sites had
 -   **Null ($H_0$):** hedgerows make no difference to the mean number of bird species, $\mu_A = \mu_B$.
 -   **Alternative ($H_a$):** the mean number of species differs, $\mu_A \neq \mu_B$.
 
-The code below follows the formula step by step in R, then checks it against `t.test()`.
+The R code below follows the formula step by step. The calculation is then shown in full and checked against `t.test()`.
 
 ```{r, echo=TRUE }
+#| code-fold: true
+#| code-summary: "R code for the same steps"
 
 ## By "hand" using R
 # Bird species per point count
@@ -835,30 +822,6 @@ Mann-Whitney-Wilcoxon, on the bat activity comparison:
 
 Report the number of nonzero differences for a signed-rank test, since dropped zeros change the effective sample size.
 :::
-
-## Simulating paired and independent-samples tests
-
-The paired and independent-samples cases behave the same way, because they use the same $t$ calculation on different inputs. A paired test runs a one-sample $t$ on the difference scores. An independent-samples test uses the pooled standard error in the denominator. Simulate either one under $H_0$ and you get the same two pictures: a $t$ distribution centered on zero, and a flat $p$ distribution.
-
-@sec-5simpower simulated 1,000 experiments with a real difference of 2.5 points (two groups of 10, SD 5, so Cohen's $d = 0.5$) and counted how often $p < 0.05$ to estimate power. @fig-7simtrueps shows the 1,000 $p$-values from the same design, with the group means set at 65 and 67.5.
-
-```{r}
-save_ps <- numeric(1000)
-for (i in 1:1000) {
-  condition_A <- rnorm(10, 65, 5)
-  condition_B <- rnorm(10, 67.5, 5)
-  save_ps[i] <- t.test(condition_A, condition_B, var.equal = TRUE)$p.value
-}
-```
-
-```{r}
-#| label: fig-7simtrueps
-#| fig-cap: "1,000 simulated $p$-values ($n = 10$ per group) when there is a true difference."
-#| fig-alt: "Histogram of 1000 simulated p-values from samples of size 10 with a real underlying difference. Unlike the flat null histogram, this one is right-skewed, with the tallest bars near zero and progressively shorter bars moving toward 1."
-hist_p(save_ps)
-```
-
-With a real difference, the $p$-values pile up near 0, while under $H_0$ in @fig-6flatp they spread evenly from 0 to 1. Here $H_0$ is false, so rejecting it is a correct decision, not a Type I error. The first bar holds the `r sum(save_ps < 0.05)` experiments that rejected $H_0$, and their share of the 1,000, `r round(100 * mean(save_ps < 0.05), 1)`%, estimates the design's power. The exact power for this design, computed from the $t$ distribution, is `r round(100 * power.t.test(n = 10, delta = 2.5, sd = 5, strict = TRUE)$power)`%. The other `r sum(save_ps >= 0.05)` missed a difference that was really there. Each of these is a Type II error (@sec-errors-power). @sec-errors-power showed how a larger sample raises power.
 
 ## The chi-square test of independence {#sec-7independence}
 

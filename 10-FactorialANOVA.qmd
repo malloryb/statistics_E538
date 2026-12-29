@@ -816,27 +816,6 @@ knitr::kable(
 )
 ```
 
-@tbl-10separatepooled compares the two ways of testing the low-flow simple effect. Here the separate test gives the larger $t$, because the pollution, high-flow cell has the most spread (variance `r sprintf("%.1f", var(D))`, against `r sprintf("%.1f", var(A))` in each of the other three), and that cell raises $MS_\text{Error}$. The pooled test still has twice the degrees of freedom, so its critical value is lower, and its error estimate rests on all 20 channels instead of 10.
-
-```{r}
-#| label: tbl-10separatepooled
-#| tbl-cap: "The low-flow simple effect of pollution, tested two ways. The separate test uses only the 10 low-flow channels. The pooled test uses the error mean square from all 20 channels."
-
-sep_var <- (var(A) * 4 + var(B) * 4) / 8
-sep_se  <- sqrt(sep_var * (1/5 + 1/5))
-knitr::kable(
-  data.frame(
-    Approach = c("Separate t-test, low-flow channels only", "Pooled, error mean square from the full model"),
-    `Error variance` = sprintf("%.2f", c(sep_var, mse)),
-    df = c(8, edf),
-    SE = sprintf("%.2f", c(sep_se, se_pooled)),
-    t = sprintf("%.2f", c(simple_low / sep_se, ts[1])),
-    `Critical t` = sprintf("%.2f", qt(0.975, c(8, edf))),
-    check.names = FALSE
-  )
-)
-```
-
 Both comparisons in @tbl-10simpleeffects clear the critical value, $t_{crit}(16) = 2.12$ at $\alpha=0.05$, two-tailed, with $t = `r sprintf("%.2f", ts[1])`$ under low flow and $t = `r sprintf("%.2f", ts[2])`$ under high flow. Both rows are significant, so pollution lowered species count at both flow rates, and the interaction says the drop was larger under low flow (`r f1(simple_low)` species) than under high flow (`r f1(simple_high)` species). If the high-flow row had not been significant, that would mean the test could not detect a pollution effect at high flow. It would not show that the effect there is zero (@sec-9tukey).
 
 When a factor has only two levels, as Pollution does here, each simple-effects test compares those two levels, so it is the full answer. When a factor has three or more levels, a significant simple effect says only that some levels differ at that level of the other factor, and pairwise comparisons are needed to say which.
@@ -1132,64 +1111,6 @@ knitr::kable(tbl23, align = "lrrrr", row.names = FALSE)
 2.  **Main effect of flow.** Averaged over pollution condition, species counts are lowest at low flow (8) and higher at medium and high flow (9 each).
 
 3.  **Interaction between pollution and flow.** An interaction occurs when the effect of one IV depends on the levels of another. The pollution gap is 6 species at low flow, 2 at medium, and 0 at high. So the size of the pollution effect changes with flow rate, which is also why the pollution main effect above describes no single flow condition well. The interaction test in the ANOVA would say whether these differences are larger than chance would produce.
-
-If there were no interaction and no main effect of flow, we would see something like the pattern in @fig-10design23one.
-
-```{r}
-#| label: fig-10design23one
-#| fig-cap: "Example means for a 3x2 design with a main effect of pollution and no other effects."
-#| fig-alt: "Line graph with two flat, parallel lines across three flow levels, Low, Medium, and High. The No Pollution line sits steady at 10 and the Pollution line sits steady at 7 across all three flow levels, an equal gap the whole way with neither line changing across flow."
-#| out-width: "100%"
-#| fig-asp: 0.5
-
-species_count <- c(10, 7, 10, 7, 10, 7)
-pollution <- rep(c("No Pollution", "Pollution"), 3)
-flow_rate <- factor(rep(c("Low", "Medium", "High"), each = 2),
-                    levels = c("Low", "Medium", "High"))
-
-df <- data.frame(species_count, pollution, flow_rate)
-
-ggplot(df, aes(x = flow_rate, y = species_count, colour = pollution, group = pollution)) +
-  geom_line(aes(linetype = pollution)) +
-  geom_point() +
-  scale_colour_manual(values = poll_cols) +
-  scale_linetype_manual(values = poll_lty) +
-  ylab("Mean species count") +
-  xlab("Flow rate") +
-  labs(colour = NULL, linetype = NULL) +
-  coord_cartesian(ylim = c(0, 15)) +
-  theme(legend.position = "top")
-```
-
-@fig-10design23int shows a different interaction pattern.
-
-```{r}
-#| label: fig-10design23int
-#| fig-cap: "Example means for a 3x2 design in which the pollution gap is the same at low and medium flow and smaller at high flow."
-#| fig-alt: "Line graph with two lines across three flow levels, Low, Medium, and High. The No Pollution line stays flat at 10 across all three. The Pollution line stays flat at 6 for Low and Medium flow, then rises to 9 at High flow, so the gap between the lines is the same at Low and Medium flow but shrinks noticeably at High flow."
-#| out-width: "100%"
-#| fig-asp: 0.5
-
-species_count <- c(10, 6, 10, 6, 10, 9)
-pollution <- rep(c("No Pollution", "Pollution"), 3)
-flow_rate <- factor(rep(c("Low", "Medium", "High"), each = 2),
-                    levels = c("Low", "Medium", "High"))
-
-df <- data.frame(species_count, pollution, flow_rate)
-
-ggplot(df, aes(x = flow_rate, y = species_count, colour = pollution, group = pollution)) +
-  geom_line(aes(linetype = pollution)) +
-  geom_point() +
-  scale_colour_manual(values = poll_cols) +
-  scale_linetype_manual(values = poll_lty) +
-  ylab("Mean species count") +
-  xlab("Flow rate") +
-  labs(colour = NULL, linetype = NULL) +
-  coord_cartesian(ylim = c(0, 15)) +
-  theme(legend.position = "top")
-```
-
-The means show an interaction here too. The pollution effect is measured three times, once at each flow rate. It is the same at low and medium flow but much smaller at high flow, so its size depends on the level of flow.
 :::
 
 ## Designs beyond this course

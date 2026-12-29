@@ -208,13 +208,11 @@ This kind of reversal happens when the groups differ in their mix of a third var
 
 ANCOVA handles this situation when the third variable is continuous, instead of grouped into categories like the age bands above. It compares groups at the same covariate value, so a difference between the groups on that covariate does not distort the comparison.
 
-## Covariates and fixed factors
+## Covariates and factors
 
 A **covariate** is a continuous predictor that is related to the outcome and helps explain part of its variation. In environmental studies, common covariates include temperature, rainfall, soil moisture, and pollution concentration. Including one removes the variation it explains from the error term, so the group difference is tested against less noise.
 
-A **fixed factor** is a categorical predictor whose levels the researcher chose on purpose, such as urban vs. rural or shaded vs. open canopy. A **random factor** is a categorical predictor whose levels are a sample from a larger population of possible levels. For example, if your streams are in ten counties, county could be a random factor. You aren't interested in those ten counties for their own sake. They represent a larger population of counties, and you want your conclusions to apply beyond the ones you sampled.
-
-Every categorical predictor in this chapter is a fixed factor. The distinction between fixed and random factors matters once you build mixed-effects models, which contain both kinds of factor. This course does not cover them. Mixed-effects models are a different idea from the mixed design (@sec-10mixed), which mixes between-subjects and within-subjects factors.
+A **factor** is a categorical predictor, such as urban vs. rural or shaded vs. open canopy.
 
 ## What ANCOVA is
 
@@ -232,7 +230,7 @@ For ANCOVA, you need:
 
 1)  A continuous dependent variable (the outcome)
 2)  At least one continuous independent variable (covariate)
-3)  At least one categorical independent variable (a fixed factor, in this course)
+3)  At least one categorical independent variable (a factor)
 
 ### Separate lines and parallel lines
 
@@ -367,10 +365,6 @@ The **adjusted difference** is how much the groups differ when they are compared
 The **adjusted means** are the group means you would expect if both groups had the same average covariate value. To get them, evaluate each group's line at the overall mean of $x$. Raw group means compare the groups at whatever covariate values each group happens to have. Adjusted means compare them at one shared covariate value, the overall mean of $x$. So if one group happens to have higher covariate values, that difference does not enter the comparison. The second example at the end of this chapter works through one.
 
 In the parallel-lines model, the covariate's coefficient is the common slope, the slope both lines share.
-
-::: {.fa26-skip}
-**Intercepts and centering.** Intercepts are evaluated at $x=0$. In the model with an interaction, the lines can have different slopes, so $\beta_2$ compares the groups at $x=0$ only, which may be far outside the data. **Centering** the covariate means subtracting its mean from every value, $\tilde x = x - \bar x$. After centering, $\tilde x = 0$ where $x = \bar x$, so the intercept and $\beta_2$ now describe the lines at the average covariate value. In the parallel-lines model the gap is the same everywhere, so centering changes the intercept but not $\beta_2$.
-:::
 
 **What to report.**
 
@@ -658,8 +652,6 @@ summary(ancova_lm)
 
 **What the other two rows are.** The table still has rows for `AirPollution` and `AreaType`, both with $p < 0.001$, so it is tempting to read them, but they don't answer this chapter's question. R builds these rows in sequence, which means each row tests its term after the terms listed above it have been fitted. `AirPollution` tests one average slope for all 200 sites, ignoring area type, and `AreaType` tests a group difference after that single slope is fitted. Once the interaction says the slopes differ, neither row describes the data. There is no single slope, and the group difference depends on where along the pollution gradient you look.
 
-Because the rows are built in sequence, and mean pollution differs slightly between the groups (`r sprintf("%.1f", mean(data$AirPollution[data$AreaType == "Rural"]))` µg/m³ at rural sites and `r sprintf("%.1f", mean(data$AirPollution[data$AreaType == "Urban"]))` at urban sites), listing the terms in a different order would also change their sums of squares. With a covariate, the order matters whenever the groups' average covariate values differ, even when the groups are the same size.
-
 ::: {.fa26-skip}
 **Reading the coefficients.**
 
@@ -683,7 +675,7 @@ These coefficients give the *direction* and *magnitude* of each effect:
 
 -   **`(Intercept)`.** Estimated mean bird density for rural sites (the reference group) when air pollution is zero.
 -   **`AirPollution`.** Slope of the relationship between pollution and bird density in rural sites. This is not the same quantity as the `AirPollution` row of the ANOVA table above, which was one average slope for both groups.
--   **`AreaTypeUrban`.** Difference in intercept between urban and rural areas, which compares the groups at air pollution = 0.
+-   **`AreaTypeUrban`.** Difference in intercept between urban and rural areas, which compares the groups at air pollution = 0. No site had pollution below 5 µg/m³, so this coefficient describes the lines outside the data and is not interpreted. @tbl-11gap gives the gap where the data are.
 -   **`AirPollution:AreaTypeUrban`.** Difference in slope between urban and rural areas (the interaction).
 :::
 
@@ -760,43 +752,6 @@ In the coefficient table, the rural slope is the `AirPollution` coefficient, $`r
 :::
 
 The points scatter around each line. The model's $R^2$ is `r sprintf("%.2f", summary(ancova_lm)$r.squared)`, so air pollution, area type, and their interaction explain about `r round(100*summary(ancova_lm)$r.squared)`% of the variation in bird density. The remaining `r 100 - round(100*summary(ancova_lm)$r.squared)`% is the random scatter built into these invented data. In field data, that remainder would include other factors, measurement noise, and natural variability. An $R^2$ of `r sprintf("%.2f", summary(ancova_lm)$r.squared)` is large partly because the data were invented to illustrate the method.
-
-::: {.fa26-skip}
-**Centering the covariate.**
-
-Interpreting intercepts at $x = 0$ can be misleading when "zero pollution" isn't meaningful.
-
-By centering the covariate (subtracting its mean), we make the intercept the predicted bird density for rural sites at mean air pollution instead.
-
-```{r}
-data <- data |> mutate(AirPollution_c = AirPollution - mean(AirPollution))
-fit_centered <- lm(BirdDensity ~ AirPollution_c * AreaType, data = data)
-
-tidy_centered <- broom::tidy(fit_centered) |>
-  transmute(term, estimate = round(estimate, 3), p.value = fmt_p(p.value))
-cc <- coef(fit_centered)
-
-knitr::kable(
-  tidy_centered,
-  col.names = c("Term", "Estimate", "p"),
-  caption = "Coefficients with the covariate centered"
-)
-```
-
-Centering doesn't change the slopes, the interaction, or their $p$-values. It moves the intercept and the group term, and the group term's test now compares the groups at average pollution instead of at zero, so its $p$-value changes too.
-
-**Interpreting the centered model.** The mean pollution level is about `r round(mean(data$AirPollution))` µg/m³.
-
--   **Intercept (`r sprintf("%.1f", cc["(Intercept)"])`).** Predicted bird density for rural sites at average air pollution.
-
--   **`AreaTypeUrban` ($`r sprintf("%.1f", cc["AreaTypeUrban"])`$).** At the mean pollution level, urban sites have about `r round(abs(cc["AreaTypeUrban"]))` fewer birds than rural sites.
-
--   **`AirPollution_c` ($`r sprintf("%.3f", cc["AirPollution_c"])`$).** Slope for rural sites: bird density falls by about `r sprintf("%.2f", abs(cc["AirPollution_c"]))` birds per hectare for each additional 1 µg/m³ of PM2.5.
-
--   **Interaction ($`r sprintf("%.3f", cc["AirPollution_c:AreaTypeUrban"])`$).** Difference in slopes between groups. The urban slope = $`r sprintf("%.3f", cc["AirPollution_c"])` + (`r sprintf("%.3f", cc["AirPollution_c:AreaTypeUrban"])`) \approx `r sprintf("%.3f", cc["AirPollution_c"] + cc["AirPollution_c:AreaTypeUrban"])`$, roughly twice as steep a decline as in rural sites.
-
-The group difference changed when we centered, from $`r sprintf("%.1f", coef(ancova_lm)["AreaTypeUrban"])`$ to $`r sprintf("%.1f", cc["AreaTypeUrban"])`$. Uncentered, the term compares groups at pollution = 0, a value outside the observed data. Centered, it compares them at average pollution, a value inside the observed range. When slopes differ, "the group difference" is not one number. It depends on where along the covariate you look.
-:::
 
 **Summarize and interpret.**
 
