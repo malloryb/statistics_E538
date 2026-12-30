@@ -36,13 +36,9 @@ anova_kable <- function(fit, caption = NULL) {
 
 ## ANOVA is analysis of variance
 
-ANOVA stands for analysis of variance. It tests whether the means of three or more groups differ by more than chance alone would produce. @sec-twosample compared two groups, and with two groups a $t$-test answers this question. Environmental studies often compare more than two, such as several sites, treatments, or time periods, and ANOVA extends the $t$-test's logic to them.
+ANOVA stands for analysis of variance. It tests whether the means of three or more groups differ by more than chance alone would produce. @sec-twosample compared two groups, and with two groups a $t$-test answers this question. Environmental studies often compare more than two, such as several sites, treatments, or time periods, and ANOVA extends the $t$-test's logic to them. It also uses the same split of variation as regression (@sec-8partition), into a part the model explains and a part it leaves over.
 
-This chapter starts with why running a $t$-test for every pair of groups goes wrong, and with the single question ANOVA asks instead. It then builds ANOVA's test statistic, $F$, as a ratio, shows what values $F$ takes when there are no real differences, and computes $F$ by hand for a small example. The full workflow on one example follows, through post-hoc comparisons and a rank-based (nonparametric) alternative, and the chapter ends with repeated-measures ANOVA.
-
-::: {.callout-note title="Note: Where ANOVA came from"}
-Sir Ronald Fisher invented the ANOVA [@salsburg2001lady] and wanted to publish it in the journal Biometrika. The editor at the time was Karl Pearson, of Pearson's $r$, and the two men disliked each other, so Pearson refused to publish the new test. Fisher published it in the Journal of Agricultural Science instead. The feud carried into the next generation. Years later, Karl Pearson's son Egon Pearson, working with Jerzy Neyman, revamped Fisher's ideas and re-cast them into what we now call null vs. alternative hypothesis testing. Fisher objected to that too.
-:::
+This chapter starts with why running a $t$-test for every pair of groups goes wrong, and with the single question ANOVA asks instead. It then builds ANOVA's test statistic, $F$, as a ratio, shows what values $F$ takes when there are no real differences, and computes $F$ by hand for a small example. The same example then shows that an ANOVA is a regression with a categorical predictor. The full workflow on one example follows, through post-hoc comparisons and a rank-based (nonparametric) alternative, and the chapter ends with repeated-measures ANOVA.
 
 ### Why not run multiple $t$-tests? {#sec-9multiplet}
 
@@ -130,7 +126,7 @@ The one-way ANOVA is the simplest version of the test. In ANOVA an independent v
 
 ## The $F$ ratio {#sec-9fratio}
 
-ANOVA's test statistic is $F$, named for Fisher, who invented ANOVA. Like $z$ and $t$, it divides a measure of effect by the variation that sampling error alone would produce (@sec-inference).
+ANOVA's test statistic is $F$, the same statistic as in the regression ANOVA table (@sec-8partition). It is named for Fisher, who invented ANOVA. Like $z$ and $t$, it divides a measure of effect by the variation that sampling error alone would produce (@sec-inference).
 
 $$F = \frac{\text{measure of effect}}{\text{measure of error}}$$
 
@@ -140,7 +136,7 @@ $$F = \frac{\text{Variation between groups}}{\text{Variation within groups}}$$
 
 When the two are about the same size, $F \approx 1$, and the group means differ no more than ordinary sampling noise would make them. When the between-group variation is much larger than the within-group variation, $F$ climbs well above 1, which is evidence that the groups differ. When the between-group variation is smaller, $F$ drops below 1. An $F$ of 5 means the group means vary five times as much as within-group noise alone would make them vary, and an $F$ of 0.6 means they vary less than that noise alone would typically produce. Both parts of $F$ are variances, so "five times as much" compares squared distances, not raw distances.
 
-With two groups, $F$ is exactly the square of the pooled $t$ (@sec-7indep), $t^2 = F$, which is why the two tests give the same $p$-value.
+With two groups, $F$ is exactly the square of the pooled $t$ (@sec-7indep), $t^2 = F$, which is why the two tests give the same $p$-value. The slope's $t$ and the regression $F$ are related in the same way (@sec-8partition).
 
 @fig-9betweenwithin shows both situations with the same noise. Both panels are simulated, so we know the population means behind them. In the left panel all three population means are 10, so any differences among the group means are chance. In the right panel the population means are 10, 12.2 and 15. The dashed line in each panel is the **grand mean**, the mean of all the scores across every group.
 
@@ -336,13 +332,15 @@ Studies like these ten are the 5% the critical value allows. One $F$-test keeps 
 
 ## Computing $F$ by hand {#sec-9byhand}
 
-ANOVA splits the total variation in the data into two sources: variation between groups, which group membership can explain, and variation within groups, which it can't. If we can measure those two parts separately, we can turn them into a ratio and get an $F$-value.
+Like regression, ANOVA splits the total variation in the data into two sources: variation between groups, which group membership can explain, and variation within groups, which it can't. If we can measure those two parts separately, we can turn them into a ratio and get an $F$-value.
 
 $$\text{Total variation} = \text{Variation between groups} + \text{Variation within groups}$$
 
-To make that precise we need an actual measure of variation. As in @sec-correlation, the measure is the sum of squares.
+To make that precise we need an actual measure of variation. As in @sec-8partition, the measure is the sum of squares.
 
 $$SS_\text{Total} = SS_\text{Between} + SS_\text{Within}$$
+
+$SS_\text{Between}$ does the job that $SS_\text{Regression}$ did in @sec-8partition, and $SS_\text{Within}$ does the job of $SS_\text{Residual}$. In place of a line, each group's mean is the prediction for every score in that group.
 
 The next sections compute each piece for a small example with nine scores. We find $SS_\text{Total}$ and $SS_\text{Between}$, get $SS_\text{Within}$ by subtraction, and check it directly. Then we divide each sum of squares by its degrees of freedom, take the ratio to get $F$, and compare it with its critical value.
 
@@ -473,15 +471,15 @@ knitr::kable(tab, col.names = c("Neighborhood", "Score", "Group mean", "Score mi
 
 The fourth column is the difference between each score and its own group mean, and the last column squares it. Summing the last column gives $SS_\text{Within} = 230$, the same value we got by subtraction.
 
-$SS_\text{Within}$ has several other names. It is also called the **error sum of squares**, since it is the variation left over after group membership has explained what it can. R labels its row `Residuals`. In the next sections we divide it by its degrees of freedom to get $MS_\text{Within}$, which some articles report as $MSE$ (mean squared error).
+$SS_\text{Within}$ has several other names. It is also called the **error sum of squares**, since it is the variation left over after group membership has explained what it can, the same idea as $SS_\text{Residual}$ in regression. R labels its row `Residuals`. In the next sections we divide it by its degrees of freedom to get $MS_\text{Within}$, which some articles report as $MSE$ (mean squared error).
 
 ### Degrees of freedom
 
-Degrees of freedom work the same way here as for the $t$-test. Every time we estimate something from the data, we use up a degree of freedom.
+Degrees of freedom work the same way here as for the $t$-test. They count how many deviations are free to vary once the others are known.
 
 $df_\text{Between} = k-1$, where $k$ is the number of groups. With $k=3$, $df_\text{Between}=3-1=2$. Once we fix the grand mean, two of the three group means are free to be anything, but the third is determined by the other two.
 
-$df_\text{Within} = N-k$, where $N$ is the total number of scores. With $N=9$ and $k=3$, $df_\text{Within}=9-3=6$. Estimating the 3 group means uses up 3 degrees of freedom, one per group. Within each group, the deviations from the group mean must sum to zero, so only 2 of a group's 3 deviations are free to vary. Three groups with 2 free deviations each give $df_\text{Within} = 6$.
+$df_\text{Within} = N-k$, where $N$ is the total number of scores. With $N=9$ and $k=3$, $df_\text{Within}=9-3=6$. Within each group, the deviations from the group mean must sum to zero, so only 2 of a group's 3 deviations are free to vary. Three groups with 2 free deviations each give $df_\text{Within} = 6$.
 
 $df_\text{Total} = N-1$, and it splits the same way the sums of squares do: $df_\text{Total} = df_\text{Between} + df_\text{Within}$, here $8 = 2 + 6$.
 
@@ -489,7 +487,7 @@ $df_\text{Total} = N-1$, and it splits the same way the sums of squares do: $df_
 
 We're building toward $F=\dfrac{\text{measure of effect}}{\text{measure of error}}$, and the first idea is to divide $SS_\text{Between}$ by $SS_\text{Within}$ directly. The problem is that each sum of squares grows with the number of free pieces that go into it, its degrees of freedom. $SS_\text{Between}$ comes from 3 group means, which have 2 degrees of freedom, and $SS_\text{Within}$ comes from 9 deviations with 6 degrees of freedom. Even with no real differences, $SS_\text{Within}$ would tend to be about three times as large as $SS_\text{Between}$ for that reason alone. Dividing each one by its degrees of freedom turns it into an average, and two averages can be compared directly.
 
-A **mean square** is a sum of squares divided by its degrees of freedom. We divide by degrees of freedom rather than by $n$, because each group mean we estimate uses up a degree of freedom, as the previous section showed.
+As in @sec-8partition, a **mean square** is a sum of squares divided by its degrees of freedom. We divide by degrees of freedom rather than by $n$ because the degrees of freedom count the pieces that are free to vary.
 
 $$MS_\text{Between} = \frac{SS_\text{Between}}{df_\text{Between}} = \frac{72}{2} = 36$$
 
@@ -532,6 +530,60 @@ anova_kable(aov(scores ~ groups, data = toy_df))
 R labels the two rows `groups` (the between-groups row: what the means can explain) and `Residuals` (the within-groups row: what they can't). Other software uses slightly different labels for the same two rows. R leaves out the Total row. Apart from the $p$-value in the last column, the table contains only numbers we already computed, and $MS_\text{Between}$ (36) divided by $MS_\text{Within}$ (38.33) gives the $F$-value.
 
 With $F = 0.94$, the group means vary no more than the noise within groups would make them vary. The critical value of $F$ at $\alpha = 0.05$ for 2 and 6 degrees of freedom is 5.14 (`qf(0.95, 2, 6)`), and 0.94 is far below it, so we fail to reject $H_0$, as in @sec-9fnull. R's $p$-value, 0.44, gives the same decision. These nine scores give no evidence that the neighborhoods differ.
+
+## ANOVA as a linear model {#sec-9linearmodel}
+
+ANOVA has a categorical predictor instead of a continuous one, but under the hood it is a regression. How do we get a categorical predictor into a regression equation? In @sec-regression we multiplied a temperature by a slope, and we can't multiply "neighborhood B" by anything.
+
+We code the groups as 0s and 1s. An **indicator variable** is a variable that equals 1 for observations in one group and 0 for all other observations. You'll also see indicator variables called dummy variables. The litter example has three neighborhoods, and two indicators, $B$ and $C$, are enough to tell them apart (@tbl-9indicators).
+
+| Neighborhood | $B$ | $C$ |
+|:--|--:|--:|
+| A | 0 | 0 |
+| B | 1 | 0 |
+| C | 0 | 1 |
+
+: Two indicator variables code three neighborhoods. {#tbl-9indicators}
+
+Neighborhood A needs no indicator of its own, because a count with 0 on both indicators must come from A. The group left out is the **reference group**, and the coefficients compare the other groups with it. For a factor with $k$ groups you include $k-1$ indicators, the same number as $df_\text{Between}$.
+
+The model looks like the regression equation, with an indicator in place of each $x$:
+
+$$\text{litter} = \beta_0 + \beta_1 B + \beta_2 C + \varepsilon$$
+
+-   $\beta_0$ is the mean of the reference group, neighborhood A.
+-   $\beta_1$ is B's mean minus A's mean.
+-   $\beta_2$ is C's mean minus A's mean.
+
+R fits this model with `lm()`, the same function as in @sec-regression, and creates the indicators for you.
+
+```{r}
+#| echo: true
+#| eval: false
+lm(scores ~ groups, data = toy_df)
+```
+
+```{r}
+#| label: tbl-9toylm
+#| tbl-cap: "Coefficients of the linear model for the nine litter counts."
+toy_lm <- lm(scores ~ groups, data = toy_df)
+stopifnot(all.equal(unname(coef(toy_lm)), c(11, -6, -6)))
+knitr::kable(data.frame(Term = names(coef(toy_lm)), Estimate = round(unname(coef(toy_lm)), 2)))
+```
+
+R uses the group that comes first alphabetically as the reference. It names each of the other coefficients with the variable's name followed by the group's name, so `groupsB` is $b_1$, the coefficient for neighborhood B. There is no `groupsA` row, because A is the reference group.
+
+Putting each neighborhood's 0s and 1s into the fitted equation gives its predicted count:
+
+$$\begin{aligned}
+\text{A } (B = 0,\ C = 0)\text{:} \quad & 11 - 6(0) - 6(0) = 11 \\
+\text{B } (B = 1,\ C = 0)\text{:} \quad & 11 - 6(1) - 6(0) = 5 \\
+\text{C } (B = 0,\ C = 1)\text{:} \quad & 11 - 6(0) - 6(1) = 5
+\end{aligned}$$
+
+The predictions are the three group means from @tbl-9toy. So a residual, the observed count minus the predicted count, is each count minus its own group's mean, and the sums of squares are the ones we computed by hand. $SS_\text{Regression} = SS_\text{Between} = 72$ and $SS_\text{Residual} = SS_\text{Within} = 230$. The degrees of freedom match too, so $F$ is again 0.94. The two analyses are the same model, reported in two ways. The ANOVA table asks whether the means differ at all, and the coefficients say how far each group's mean is from the reference group's mean.
+
+@sec-ancova puts an indicator and a continuous predictor in the same model.
 
 ## The full ANOVA workflow
 
@@ -608,11 +660,36 @@ The bar graph shows a gradient. Old-growth plots have the highest mean abundance
 
 Before running the ANOVA, check whether its assumptions hold. @sec-6assumptions introduced independence as the assumption every test in this book shares, so we do not list it again here. ANOVA adds two assumptions of its own.
 
-The first is **homogeneity of variance**, which means the groups have roughly equal spread around their own means. The second is approximately normal residuals. In ANOVA the model predicts each score with its group mean, so a residual is the score minus its group mean, the same idea as the residuals in @fig-2regressionResiduals. Here each residual is a plot's count minus its forest type's mean, the same deviations that make up $SS_\text{Within}$, and the residuals should be roughly bell-shaped.
+The first is **homogeneity of variance**, which means the groups have roughly equal spread around their own means. The second is approximately normal residuals. In ANOVA the model predicts each score with its group mean, so a residual is the score minus its group mean, the same idea as the distance from a point to the regression line in @fig-8regresidviz. Here each residual is a plot's count minus its forest type's mean, the same deviations that make up $SS_\text{Within}$, and the residuals should be roughly bell-shaped.
 
 Both matter because the $F$-test pools the within-group spread of every group into one error variance, $MS_\text{Within}$, and then compares $F$ to a null distribution that assumes normal residuals. Pooling only makes sense when the groups have similar spread.
 
-Levene's test [@Levene1960; @BrownForsythe1974] checks homogeneity of variance. Its null hypothesis is that every group has the same variance, so a small $p$-value is evidence that the spreads differ. It reports its own $F$ statistic, separate from the ANOVA's $F$. The Shapiro-Wilk test from @sec-6assumptions checks normality, here applied to the residuals.
+**Start with the residual plot.** @fig-9resid is the residuals-versus-fitted plot from @sec-8assumptions. In ANOVA the fitted value is the group mean, so the points stack in one column per group. To check homogeneity of variance, compare the heights of the columns. One column much taller than the others would mean unequal spread.
+
+```{r}
+#| label: fig-9resid
+#| fig-cap: "Residuals versus fitted values for the salamander ANOVA. Each column of points is one forest type, placed at its mean. Columns of similar height support homogeneity of variance."
+#| fig-alt: "Residuals plotted against fitted values. The points form three vertical columns at the group means, managed at about 5.6, secondary at 7 and old-growth at about 13.9. Each column is centered on a dashed line at zero, and the three columns span similar heights, from about minus 4 to between 4 and 6."
+#| fig-asp: 0.55
+#| out-width: "85%"
+
+resid_df <- data.frame(forest_type = salamander_df$forest_type,
+                       fitted = ave(salamander_df$abundance, salamander_df$forest_type))
+resid_df$resid <- salamander_df$abundance - resid_df$fitted
+col_labels <- aggregate(fitted ~ forest_type, resid_df, mean)
+
+ggplot(resid_df, aes(fitted, resid)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "#008cff", linewidth = 0.8) +
+  geom_point(size = 1.8, alpha = 0.6, position = position_jitter(width = 0.08, height = 0, seed = 2)) +
+  geom_text(data = col_labels, aes(x = fitted, y = 8, label = forest_type), size = 3.6) +
+  coord_cartesian(xlim = c(4.5, 15), ylim = c(-6, 8.5)) +
+  labs(x = "Fitted values (group means, salamanders per plot)", y = "Residuals") +
+  theme_classic(base_size = 12)
+```
+
+The three columns in @fig-9resid have similar heights, so the plot gives no sign of unequal spread.
+
+Levene's test [@Levene1960; @BrownForsythe1974] checks homogeneity of variance formally. Its null hypothesis is that every group has the same variance, so a small $p$-value is evidence that the spreads differ. It reports its own $F$ statistic, separate from the ANOVA's $F$. The Shapiro-Wilk test from @sec-6assumptions checks normality, here applied to the residuals.
 
 ```{r}
 #| echo: true
@@ -651,9 +728,9 @@ knitr::kable(
 )
 ```
 
-Levene's test gives $F(2, 21) = `r sprintf("%.2f", levene_out[1, "F value"])`$, $p `r fmt_p_eq(levene_out[1, "Pr(>F)"])`$, so there is no evidence of unequal variance across forest types. The Shapiro-Wilk test [@Shapiro1965] on the model's residuals gives $W = `r sprintf("%.2f", shapiro_out$statistic)`$, $p `r fmt_p_eq(shapiro_out$p.value)`$, so there is no evidence against normality either. Both checks agree with the individual plots in @fig-9salamanderData, which show similar spread across groups and no outliers far from the rest.
+Levene's test gives $F(2, 21) = `r sprintf("%.2f", levene_out[1, "F value"])`$, $p `r fmt_p_eq(levene_out[1, "Pr(>F)"])`$, so there is no evidence of unequal variance across forest types. The Shapiro-Wilk test [@Shapiro1965] on the model's residuals gives $W = `r sprintf("%.2f", shapiro_out$statistic)`$, $p `r fmt_p_eq(shapiro_out$p.value)`$, so there is no evidence against normality either. Both tests agree with @fig-9resid, which shows similar spread across groups and no outliers far from the rest.
 
-**Formal assumption tests are evidence, not permission.** @sec-6assumptions made this point about Shapiro-Wilk, and it holds for Levene's test too. It's tempting to treat a non-significant Levene's test as permission to proceed and a significant one as a reason to stop. With a small sample (exactly when a violated assumption matters most), these tests have low power and will often say "no problem" even when there is one. With a very large sample (where ANOVA is fairly robust to mild violations anyway), they have high power and will flag trivial differences as "significant." Look at the data too, as we did with @fig-9salamanderData above.
+**Formal assumption tests are evidence, not permission.** @sec-6assumptions made this point about Shapiro-Wilk, and it holds for Levene's test too. It's tempting to treat a non-significant Levene's test as permission to proceed and a significant one as a reason to stop. With a small sample (exactly when a violated assumption matters most), these tests have low power and will often say "no problem" even when there is one. With a very large sample (where ANOVA is fairly robust to mild violations anyway), they have high power and will flag trivial differences as "significant." Look at the residual plot too, as we did with @fig-9resid.
 
 In practice, one-way ANOVA's $p$-values stay close to correct under mild departures from these assumptions, especially when the design is **balanced**, with the same number of observations in every group, as here (8 plots per forest type). Be most cautious when small, unbalanced samples come with visibly skewed data or very different spreads. For very different spreads, use Welch's ANOVA, and for skewed residuals in a small or unbalanced sample, use the Kruskal-Wallis test. Both are described below.
 
@@ -662,7 +739,7 @@ In practice, one-way ANOVA's $p$-values stay close to correct under mild departu
 | Assumption | How to check | If it fails |
 |:--------------|:--------------------------------------|:--------|
 | Approximately normal residuals | Shapiro-Wilk test on the residuals, and a look at the scores in each group (@fig-9salamanderData) | Kruskal-Wallis test |
-| Homogeneity of variance | Compare the spread of each group in a plot, and Levene's test | Welch's ANOVA |
+| Homogeneity of variance | Residuals-versus-fitted plot (@fig-9resid), and Levene's test | Welch's ANOVA |
 
 : ANOVA's assumptions, how to check them, and what to do if one fails. {#tbl-9assumptions}
 
@@ -684,11 +761,11 @@ p_obs   <- aov_tab[1, "Pr(>F)"]
 anova_kable(aov_out)
 ```
 
-@tbl-9salamanderANOVA gives the result. With 3 forest types and 24 plots, the degrees of freedom are $3 - 1 = 2$ and $24 - 3 = 21$, and the critical value at $\alpha = 0.05$ is `r sprintf("%.2f", qf(0.95, 2, 21))`, a little higher than the 3.35 for 30 plots because the error term has fewer degrees of freedom. Our $F$ of `r sprintf("%.2f", F_obs)` is more than four times that cutoff. Values this large arise by chance less than 0.1% of the time, so we reject the null hypothesis that all three group means are equal.
+@tbl-9salamanderANOVA gives the result. With 3 forest types and 24 plots, the degrees of freedom are $3 - 1 = 2$ and $24 - 3 = 21$, and the critical value at $\alpha = 0.05$ is `r sprintf("%.2f", qf(0.95, 2, 21))`, a little higher than the 3.35 for 30 plots because the error term has fewer degrees of freedom. Our $F$ of `r sprintf("%.2f", F_obs)` is well past it. If mean abundance were the same in all three forest types, an $F$ this large or larger would occur less than 0.1% of the time, so we reject the null hypothesis that the three population means are equal.
 
 ### Effect size: eta-squared {#sec-9etasq}
 
-The $F$-test answers whether the group means differ by more than chance would produce. It says nothing about *how much* of the variation in salamander abundance forest type explains. @sec-errors-power made the same distinction, where $p$ told us whether a difference was detectable and the effect size told us how large it was, in the study's units or, with Cohen's $d$, in standard deviations. ANOVA adds a third kind, the share of the total variation that the groups explain.
+The $F$-test answers whether the group means differ by more than chance would produce. It says nothing about *how much* of the variation in salamander abundance forest type explains. @sec-errors-power made the same distinction, where $p$ told us whether a difference was detectable and the effect size told us how large it was, in the study's units or, with Cohen's $d$, in standard deviations. ANOVA uses a third kind, the share of the total variation that the groups explain.
 
 ANOVA's effect size is **eta-squared** ($\eta^2$), and we already computed both of its ingredients when we partitioned the sums of squares:
 
@@ -719,7 +796,7 @@ knitr::kable(
 
 Here $\eta^2 = `r round(eta_sq, 2)`$ (@tbl-9etasq), so forest type explains about `r round(eta_sq * 100)`% of the variation in salamander abundance across these 24 plots. The remaining `r round((1 - eta_sq) * 100)`% is within-group variation, the plot-to-plot differences that forest type alone cannot explain.
 
-Regression (@sec-regression, the next chapter) uses the same quantity under the name $R^2$. It also divides the total variation into a part the model explains and a part it leaves over, and reports the explained part as a proportion of the total.
+This quantity is the same one that regression calls $R^2$ (@sec-8partition), the share of the variation in the DV that the model explains.
 
 **Interpreting the number.** Cohen's conventional benchmarks are $\eta^2 = 0.01$ (small), $0.06$ (medium), and $0.14$ (large), so `r sprintf("%.2f", eta_sq)` is a large effect by these benchmarks. Treat those cutoffs as rough orientation. What counts as a large effect depends on the system you are studying. An $\eta^2$ of 0.10 would be unremarkable in a controlled greenhouse experiment and notable in a field survey where dozens of uncontrolled factors also drive the response.
 
@@ -762,6 +839,8 @@ So the three comparisons give:
 -   **Secondary vs. Managed.** They differ by `r sprintf("%.2f", abs(tk["Managed-Secondary", "diff"]))` individuals/plot, $p `r fmt_p_eq(tk["Managed-Secondary", "p adj"])`$, not a significant difference.
 
 **A non-significant difference is one the test could not detect.** Secondary and managed plantation differ by `r sprintf("%.2f", abs(tk["Managed-Secondary", "diff"]))` salamanders per plot in this sample. The test says that with eight plots per group, we cannot distinguish it from sampling noise. A larger study might well separate them. Report it as "we did not detect a difference," never as "there is no difference."
+
+The interval shows what this study leaves open. The 95% CI for managed minus secondary runs from $`r sprintf("%.2f", tk["Managed-Secondary", "lwr"])`$ to $`r sprintf("%.2f", tk["Managed-Secondary", "upr"])`$. Secondary forest could average as many as `r sprintf("%.2f", -tk["Managed-Secondary", "lwr"])` more salamanders per plot than managed plantation, or managed plantation could average up to `r sprintf("%.2f", tk["Managed-Secondary", "upr"])` more than secondary forest. The managed plots averaged only `r sprintf("%.1f", mean(managed))` salamanders, so a difference of `r sprintf("%.1f", -tk["Managed-Secondary", "lwr"])` would be about as large as that whole average. This study can't rule out a difference that would matter for managing these forests.
 
 **Compact letter display.** A compact letter display summarizes post-hoc results with a letter above each group. With more than three groups, a list of pairwise sentences gets long, so this is the usual summary. Groups that share a letter were not significantly different, and groups that share no letter were. @fig-9tukeyletters puts the salamander results in that form.
 
@@ -1072,13 +1151,14 @@ The repeated-measures test finds a significant seasonal effect, $F(2, 6) = 14.00
 
 ## Chapter Summary
 
-**Why it matters.** Comparing more than two groups with a separate $t$-test for each pair raises the chance of at least one false positive with every group added. ANOVA solves that by asking one omnibus question first, and its variance-partitioning logic is the same idea that reappears in regression, factorial designs, and ANCOVA.
+**Why it matters.** Comparing more than two groups with a separate $t$-test for each pair raises the chance of at least one false positive with every group added. ANOVA solves that by asking one omnibus question first, and it partitions variation the way regression does (@sec-regression). Factorial designs and ANCOVA use the same partition.
 
 **Core ideas**
 
 -   **Many $t$-tests inflate the false-positive rate.** Each comparison carries its own chance of a false positive, and they accumulate. With $m$ comparisons, the familywise error rate for independent tests is $1-(1-\alpha)^m$, which is already 14% for three tests.
 -   **Partition the variation.** Total variation splits into a piece explained by group membership ($SS_\text{Between}$) and unexplained residual variation ($SS_\text{Within}$).
 -   **$F$ is a ratio of the two.** After dividing each sum of squares by its degrees of freedom to get a mean square, $F = MS_\text{Between} / MS_\text{Within}$. A large $F$ means between-group differences are large relative to within-group noise.
+-   **An ANOVA is a regression with a categorical predictor.** Indicator variables code the groups as 0s and 1s, with $k-1$ indicators for $k$ groups. The intercept is the reference group's mean, and each other coefficient is a group's mean minus the reference group's mean.
 -   **Under $H_0$, $F$ is near 1.** Both mean squares estimate the same $\sigma^2$, so $F$ follows an $F$ distribution with $df_\text{Between}$ and $df_\text{Within}$. Differences in any direction make $F$ larger, so the test has one critical value, in the upper tail.
 -   **Run the omnibus test first, then post-hoc comparisons.** The omnibus test asks whether *any* group means differ. If it is significant, run post-hoc comparisons (Tukey HSD) to find out *which* pairs differ.
 -   **$\eta^2$ is the effect size.** $SS_\text{Between}/SS_\text{Total}$ is the proportion of variation explained by the factor. It is the same quantity regression calls $R^2$ (@sec-regression), and it does not depend on sample size the way $p$ does, so report it alongside $F$.

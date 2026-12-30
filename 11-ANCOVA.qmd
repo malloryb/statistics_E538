@@ -225,13 +225,11 @@ For ANCOVA, you need:
 
 Before reading coefficients off an ANCOVA table, it helps to see how one equation can represent two groups at once.
 
-An **indicator variable** is a variable that equals 1 for observations in one group and 0 for all other observations. Categorical predictors get into a linear model as indicator variables (you'll also see them called dummy variables). For a factor with $k$ groups you include $k-1$ indicators. The group left out needs no indicator of its own, because an observation with 0 on every indicator must belong to it. That group is the **reference group**, and every coefficient involving the factor is interpreted relative to it. With two groups, one indicator does the whole job:
+ANCOVA puts the factor into the equation with an indicator variable, as in @sec-9linearmodel. With two groups, one indicator is enough:
 
 $$G = \begin{cases} 0 & \text{group 1 (the reference group)} \\ 1 & \text{group 2} \end{cases}$$
 
-In R, `lm(y ~ x + Group)` creates these indicators for you automatically.
-
-**An indicator can change the intercept, the slope, or both.** When an indicator variable is turned on (set to 1), it activates the terms multiplied by that variable. Where the indicator appears in the model decides which of these changes.
+**An indicator can change the intercept, the slope, or both.** In @sec-9linearmodel there was no continuous predictor, so the indicators only moved the group means. Here an indicator can also be multiplied by $x$. When an indicator variable is turned on (set to 1), it activates the terms multiplied by that variable. Where the indicator appears in the model decides which of these changes.
 
 Consider two predictors: a continuous variable $x$ and an indicator $G$ (0 or 1). The numbers below are arbitrary, chosen to make the arithmetic clean. The worked example later in this chapter plugs in fitted coefficients for air pollution and area type. Use this model:
 
@@ -261,13 +259,11 @@ In @sec-factorial-anova, an interaction meant that the effect of one factor depe
 
 $$y = \underbrace{\beta_0}_{\text{reference intercept}} + \underbrace{\beta_1 x}_{\text{reference slope}} + \underbrace{\beta_2 G}_{\text{intercept shift}} + \underbrace{\beta_3 x G}_{\text{slope shift}} + \varepsilon$$
 
--   $\beta_0$ and $\beta_1$ describe the line for the reference group ($G=0$).
--   $\beta_2$ is how much the intercept moves for the other group.
--   $\beta_3$ is how much the slope changes for the other group. This is the interaction term.
+$\beta_0$ and $\beta_1$ describe the line for the reference group ($G=0$), and $\beta_2$ is how much the intercept moves for the other group. The new piece is $\beta_3$, which is how much the slope changes for the other group. It is the interaction term.
 
 The **parallel-lines model** keeps the group term but leaves out the interaction, so the intercept can shift between groups but the slope cannot, and the two lines are parallel. When the slope difference is not significant, we use this simpler model instead of keeping the interaction term. A non-significant slope difference does not show that the slopes are equal, so parallel lines are a working choice.
 
-**How R names the four coefficients.** These are the four coefficients R reports for this model, and each one can be checked against a graph of the two group lines. For `lm(y ~ x * Group)`, where `Group` has levels A (the reference) and B, R names the rows `(Intercept)` for $\beta_0$, `x` for $\beta_1$, `GroupB` for $\beta_2$, and `x:GroupB` for $\beta_3$. The worked example below follows the same pattern: `(Intercept)`, `AirPollution`, `AreaTypeUrban`, and `AirPollution:AreaTypeUrban`.
+R names these coefficients the way it did in @sec-9linearmodel. In the worked example below, they are `(Intercept)` for $\beta_0$, `AirPollution` for $\beta_1$, `AreaTypeUrban` for $\beta_2$, and `AirPollution:AreaTypeUrban` for $\beta_3$, the slope change.
 
 ### The steps of an ANCOVA
 
@@ -652,7 +648,7 @@ knitr::kable(
 )
 ```
 
-R automatically converts the categorical `AreaType` variable into a 0/1 indicator, the same $G$ from the indicator-variable section earlier in this chapter. It picks one level (here, "Rural," alphabetically first) as the reference, and every coefficient involving `AreaType` is interpreted relative to that reference. That's why you see a coefficient called `AreaTypeUrban` but no separate `AreaTypeRural` term.
+Rural is the reference group, because it comes first alphabetically (@sec-9linearmodel), so the two `AreaTypeUrban` rows compare urban sites with rural ones.
 
 Each coefficient describes part of the two lines:
 
