@@ -120,7 +120,7 @@ Here $n$ is the number of pairs, 20 plots in this study.
 
 $t$ has the same sign as $\bar d$. If you subtracted Before from After, a positive $t$ means moisture went up. Reversing the order flips the sign of every $d_i$, $\bar d$, and $t$, and leaves $p$ unchanged.
 
-**What to report.** $\bar d$ (the mean difference score), a 95% CI, $t(df)$, and $p$. Optionally add a standardized effect size, $\bar d / s_d$, the paired version of Cohen's $d$. Cohen's $d$ is the effect size from @sec-5effectsize.
+**What to report.** $\bar d$ (the mean difference score), a 95% CI, $t(df)$, and $p$. Optionally add a standardized effect size, $\bar d / s_d$, the paired version of Cohen's $d$. Cohen's $d$ is the effect size from @sec-5effectsize. The paired version is not on the same scale as the two-group version, because $s_d$ leaves out the differences between plots, so don't compare one with the other.
 
 @tbl-7two-ds separates the two uses of the letter $d$.
 
@@ -133,7 +133,7 @@ $t$ has the same sign as $\bar d$. If you subtracted Before from After, a positi
 
 ### Calculating $t$ from the differences
 
-To calculate $t$ for a paired $t$-test, we use the one-sample $t$-test formula from the previous section, applied to the difference scores instead of raw scores.
+To calculate $t$ for a paired $t$-test, we use the one-sample $t$-test formula from @sec-6onesample, applied to the difference scores instead of raw scores.
 
 To keep the arithmetic short, we first work through five of the 20 plots by hand. The next section runs the test on all 20. The table below shows the five plots and each step toward $t$.
 
@@ -234,6 +234,8 @@ wrong_indep <- t.test(after_full, before_full, var.equal = TRUE)
 
 At $n=20$, $t(19) = `r sprintf("%.2f", full20_out$statistic)`$, $p `r fmt_p_eq(full20_out$p.value)`$, a significant result. The mean difference score (`r sprintf("%.2f", full20_out$estimate)` percentage points) is smaller than the 5-plot subset's `r round(mean(differences), 1)`. The larger $t$ comes from the standard error, which fell from `r round(sd(differences)/sqrt(5), 2)` to `r round(sd(after_full - before_full)/sqrt(20), 2)` with four times as many plots. Four times as many plots doubles $\sqrt{n}$, from $\sqrt{5} = 2.24$ to $\sqrt{20} = 4.47$, which halves the standard error. The SD of the differences barely changed, from `r round(sd(differences), 2)` to `r round(sd(after_full - before_full), 2)`. A mean increase of `r round(full20_out$estimate, 1)` points would be unlikely if restoration had no effect. With 20 plots, the test had more power to detect an effect of this size.
 
+Look back at the 5-plot result, $p = 0.141$. Its 95% CI ran from `r sprintf("%.2f", paired5_out$conf.int[1])` to `r sprintf("%.2f", paired5_out$conf.int[2])` percentage points, wide enough to include no change and a gain of 7 points. "Not significant" there did not mean that restoration had no effect. Five plots were too few to tell.
+
 Analyzed wrongly as two independent groups, the same 20 plots give $t(`r wrong_indep$parameter`) = `r sprintf("%.2f", wrong_indep$statistic)`$, $p `r fmt_p_eq(wrong_indep$p.value)`$, and the test fails to reject $H_0$. The pooled SD still contains the plot-to-plot differences that pairing removes.
 
 **Confidence interval.** The CI for a paired test follows the same recipe as the one-sample CI, the estimate plus or minus $t_{crit}$ times the estimate's standard error. Here the estimate is $\bar d$, its standard error is $s_d/\sqrt{n}$, and $t_{crit}$ comes from the $t$ distribution with $df = `r n_full - 1`$:
@@ -241,6 +243,8 @@ Analyzed wrongly as two independent groups, the same 20 plots give $t(`r wrong_i
 $$\bar{d} \pm t_{crit} \cdot \frac{s_d}{\sqrt{n}} = `r sprintf("%.2f", mean(d_full))` \pm `r sprintf("%.2f", tcrit_19)` \times `r sprintf("%.2f", se_dfull)` = [`r sprintf("%.2f", full20_out$conf.int[1])`, `r sprintf("%.2f", full20_out$conf.int[2])`]$$
 
 This is the interval R reports in the table above. It is the 95% CI for the effect, the mean difference score for soil moisture, in percentage points.
+
+The study asked whether moisture rose *enough* to support plant reestablishment. Suppose the plants need a gain of at least 2 percentage points (an invented threshold). The interval runs from `r sprintf("%.2f", full20_out$conf.int[1])` to `r sprintf("%.2f", full20_out$conf.int[2])`, so it includes mean gains below 2 and above it. The test shows that moisture went up. It does not show that it went up enough.
 
 @tbl-7card-paired summarizes the paired $t$-test.
 
@@ -272,7 +276,7 @@ This is the interval R reports in the table above. It is the 95% CI for the effe
 
 ## The Wilcoxon signed-rank test {#sec-7signedrank}
 
-@sec-7paired built the paired $t$-test around this same example, wetland restoration and soil moisture, with a full 20-plot dataset, and drew the design in @fig-7paireddesign. The same plots are measured before and after, so each plot contributes one difference. Let's run the same design on a separate, smaller study of 12 plots, and this time check whether we should trust the result before reporting it. The data in this example are invented. The section runs the paired $t$-test, checks its assumption, and then runs two nonparametric tests on the same plots, the Wilcoxon signed-rank test and the sign test.
+@sec-7paired built the paired $t$-test around this same example, wetland restoration and soil moisture, with a full 20-plot dataset, and drew the design in @fig-7paireddesign. The same plots are measured before and after, so each plot contributes one difference. Let's run the same design on a separate, smaller study of 12 plots, and check the assumption of the paired $t$-test before choosing a test. The data in this example are invented.
 
 ```{r}
 before <- c(20, 15, 22, 18, 16, 24, 19, 14, 21, 17, 25, 20)
@@ -285,23 +289,7 @@ knitr::kable(
 )
 ```
 
-**Step 1: run the paired $t$-test, the way @sec-7paired taught it.**
-
-```{r}
-t_out <- t.test(differences, mu = 0)
-t_tidy <- broom::tidy(t_out) |>
-  mutate(estimate = round(estimate, 2), statistic = round(statistic, 2), p.value = fmt_p(p.value))
-
-knitr::kable(
-  t_tidy[, c("estimate", "statistic", "parameter", "p.value")],
-  col.names = c("Mean difference", "t", "df", "p"),
-  caption = "Paired t-test: soil moisture before vs. after restoration."
-)
-```
-
-$t(11) = 2.57$, $p = 0.026$, a significant result. Restoration looks like it increased soil moisture.
-
-**Step 2: wait, we forgot to check the assumption.** The check belongs before the test, so that the result can't influence which test you choose.
+**Check the assumption first.** The paired $t$-test assumes the differences are roughly normal. @fig-7wilcoxon-hist shows the 12 differences.
 
 ```{r}
 #| label: fig-7wilcoxon-hist
@@ -323,7 +311,7 @@ knitr::kable(
 )
 ```
 
-The Shapiro-Wilk test (@sec-6assumptions) has the null hypothesis that the data came from a normal distribution. Here $p = 0.039$, below 0.05, so the test rejects normality for the differences and agrees with the picture. Three plots didn't change at all, three dropped slightly, and the rest rose by 3 to 8 points. That is not symmetric, let alone normal. The $t$-test's "significant" result depends on an assumption the data don't meet, so we turn to the Wilcoxon signed-rank test.
+The Shapiro-Wilk test (@sec-6assumptions) has the null hypothesis that the data came from a normal distribution. Here $p = 0.039$, below 0.05, so the test rejects normality for the differences and agrees with the picture. Three plots didn't change at all, three dropped slightly, and the rest rose by 3 to 8 points. That is not symmetric, let alone normal. The paired $t$-test depends on an assumption these data don't meet, so we use the Wilcoxon signed-rank test.
 
 **The question.** Did soil moisture systematically change after restoration, or is any change we see just plot-to-plot noise?
 
@@ -388,7 +376,7 @@ null_hist(exact_V, exact_V, obs_V, "V", "V (sum of positive ranks)",
 
 Our observed $V=39$ falls just short of the upper critical value, 40, so it is not in the 5% region. $V$ can only take certain values, so the boundary can't fall exactly at 2.5%. A $V$ of 39 or more comes from just over 2.5% of the 512 patterns, which puts the exact two-tailed $p$ at `r sprintf("%.3f", p_exact_V)`. The result is not significant, though it is close to the cutoff. R's normal-approximation $p$-value, `r sprintf("%.3f", wilcox_out$p.value)`, differs slightly from the exact figure.
 
-**So far.** $t$-test $p=0.026$ (significant), signed-rank test $p = 0.057$ (not significant). The two tests reach different verdicts on the same 12 plots because the $t$-test's numerator and denominator both used the exact magnitudes the signed-rank test ignores. In the $t$-test, the increases of 3 to 8 points count at their full size.
+The result does not show that restoration did nothing. Only 9 plots went into the test, and most of the plots that changed got wetter. The effect of restoration is still an open question.
 
 **The sign test.** The **sign test** looks only at whether each difference is positive or negative. It is an even simpler nonparametric option than the signed-rank test, and it asks whether pluses outnumber minuses more than chance would suggest. The sign test makes no assumption about the distribution of the differences, not even symmetry. Its only assumption is the one every test in this book shares, independent observations from a sound study design (see @sec-6assumptions).
 
@@ -416,7 +404,7 @@ knitr::kable(
 
 Six of the 9 nonzero plots increased, and $p = 0.508$ is far from significant.
 
-**The full picture.** The three tests reach different verdicts on the same 12 plots, and each uses less of the data than the one before it (@tbl-7rankthreetests).
+**If we had skipped the check.** If we had incorrectly run the paired $t$-test on these plots, it would have given $t(11) = 2.57$, $p = 0.026$, a significant result. The $t$-test counts the increases of 3 to 8 points at full size, and the signed-rank test uses only their order. @tbl-7rankthreetests puts the three tests side by side. Each uses less of the data than the one before it.
 
 |                        | Paired $t$-test                | Wilcoxon signed-rank                     | Sign test         |
 |:-----------------------|:-------------------------------|:-----------------------------------------|:------------------|
@@ -428,7 +416,7 @@ Six of the 9 nonzero plots increased, and $p = 0.508$ is far from significant.
 
 : Three tests on the same 12 restoration plots. {#tbl-7rankthreetests}
 
-The $t$-test's $p$-value, the smallest of the three, is trustworthy only if the differences are roughly normal, and these are not.
+The $t$-test's $p$-value, the smallest of the three, is trustworthy only if the differences are roughly normal, and these are not. The signed-rank result is the one to report.
 
 @tbl-6card-signedrank in @sec-6signedrank summarizes the Wilcoxon signed-rank test for both one-sample and paired data.
 
@@ -438,13 +426,9 @@ The independent-samples $t$-test is for this chapter's second design.
 
 A **between-subjects** design has different units in each condition, and each unit is measured once. The independent-samples $t$-test is the $t$-test for this design. In the example below, two groups of 5 sites make 10 units in total, none of them paired. Without repeated measures on the same unit, there's no meaningful way to subtract scores between conditions the way the paired $t$-test does.
 
-The numerator is the mean difference between groups, as in the other two tests. The denominator differs from the paired case, because now we need a single estimate of variability built from two separate samples instead of one.
+The numerator is the effect, as in the other two tests. Here the effect is the difference between the two group means. The denominator differs from the paired case, because now we need a single estimate of variability built from two separate samples instead of one.
 
-A natural first guess is to average the two groups' standard errors. Here $SE_A = s_A/\sqrt{n_A}$ is the standard error of Group A's mean, and $SE_B$ is the same for Group B.
-
-$$t = \frac{\bar{x}_A-\bar{x}_B}{\left(\dfrac{SE_A+SE_B}{2}\right)}$$
-
-That average understates how much a difference between two means varies. The standard error of a difference between two independent means is $\sqrt{SE_A^2 + SE_B^2}$, because variances add when two independent quantities are subtracted. This is always larger than the average of the two SEs. The pooled independent-samples $t$-test also assumes the two populations share one variance. Both samples estimate that shared variance, so the test combines them, which gives a better estimate, with more degrees of freedom, than either group alone. The **pooled variance**, $s_p^2$, is that combined estimate, a weighted average of the two sample variances, $s_A^2$ and $s_B^2$, with each weighted by its degrees of freedom (the weighted mean, @sec-1weighted). The **pooled standard deviation**, $s_p$, is its square root. Putting $s_p^2$ in place of each group's variance in $\sqrt{SE_A^2 + SE_B^2}$ gives $\sqrt{s_p^2/n_A + s_p^2/n_B} = s_p\sqrt{1/n_A + 1/n_B}$, the denominator below:
+The standard error of each group's mean is $SE_A = s_A/\sqrt{n_A}$ and $SE_B = s_B/\sqrt{n_B}$. Averaging the two would understate how much a difference between two means varies. The standard error of a difference between two independent means is $\sqrt{SE_A^2 + SE_B^2}$, because variances add when two independent quantities are subtracted. This is always larger than the average of the two SEs. The pooled independent-samples $t$-test also assumes the two populations share one variance. Both samples estimate that shared variance, so the test combines them, which gives a better estimate, with more degrees of freedom, than either group alone. The **pooled variance**, $s_p^2$, is that combined estimate, a weighted average of the two sample variances, $s_A^2$ and $s_B^2$, with each weighted by its degrees of freedom (the weighted mean, @sec-1weighted). The **pooled standard deviation**, $s_p$, is its square root. Putting $s_p^2$ in place of each group's variance in $\sqrt{SE_A^2 + SE_B^2}$ gives $\sqrt{s_p^2/n_A + s_p^2/n_B} = s_p\sqrt{1/n_A + 1/n_B}$, the denominator below:
 
 $$t = \frac{\bar{x}_A-\bar{x}_B}{s_p\sqrt{\dfrac{1}{n_A}+\dfrac{1}{n_B}}}$$
 
@@ -452,7 +436,7 @@ where (note $s_A^2$ and $s_B^2$ here are variances, not standard deviations)
 
 $$s_p = \sqrt{\frac{(n_A-1)s_A^2 + (n_B-1)s_B^2}{n_A+n_B-2}}$$
 
-The pooled test has $df = n_A + n_B - 2$, one degree of freedom used for each group's mean. With two groups of 5, that is $df = 8$, the 8 in $t(8)$ below.
+The pooled test has $df = n_A + n_B - 2$, because the deviations in each group must add up to zero. Once all but one of a group's deviations are known, the last one is fixed, so Group A has $n_A - 1$ free to vary and Group B has $n_B - 1$ (@sec-6df). With two groups of 5, that is $df = 8$, the 8 in $t(8)$ below.
 
 The pooled test adds two test-specific assumptions: the outcome is approximately normal within each group, and the two groups have similar variances. When the spreads clearly differ, use Welch's version [@Welch1947] instead, which does not pool the variances.
 
@@ -537,20 +521,15 @@ d_indep  <- mean_difference / sp
 
 The $t$ computed from the formula is $`r sprintf("%.2f", t)`$, and the $t$ from `t.test()` in the table matches it. R also reports $df = `r indep_out$parameter`$, $p `r fmt_p_eq(indep_out$p.value)`$, and the 95% confidence interval for the difference. The $p$-value is above 0.05, so we fail to reject $H_0$.
 
-@tbl-7sign-order shows that reversing the order of subtraction flips the sign of the difference and of $t$ and leaves $p$ unchanged.
-
-| Group 1 $-$ Group 2 | Difference in means | $t$ | Reads as |
-|-----------------|-------------|----|---------------------------|
-| A $-$ B (removed minus intact) | $`r sprintf("%.1f", mean(a))` - `r sprintf("%.1f", mean(b))` = `r sprintf("%.1f", mean_difference)`$ | $`r sprintf("%.2f", t)`$ | Sites without a hedgerow averaged fewer species |
-| B $-$ A (intact minus removed) | $`r sprintf("%.1f", mean(b))` - `r sprintf("%.1f", mean(a))` = +`r sprintf("%.1f", -mean_difference)`$ | $+`r sprintf("%.2f", -t)`$ | Sites with a hedgerow averaged more species |
-
-: The bird species data subtracted in each order. {#tbl-7sign-order}
+$t$ is negative because we subtracted B from A and sites without a hedgerow averaged fewer species. As in the paired test, reversing the order flips the sign of the difference and of $t$ and leaves $p$ unchanged.
 
 **Confidence interval.** The recipe is the same as before, the estimate plus or minus $t_{crit}$ times its standard error. The estimate is $\bar{x}_A - \bar{x}_B$, and its standard error, $SE_\text{diff} = s_p\sqrt{1/n_A + 1/n_B}$, is the denominator of the $t$ just computed. With $t_{crit}$ from the $t$ distribution with $df = `r n_a + n_b - 2`$:
 
 $$(\bar{x}_A - \bar{x}_B) \pm t_{crit} \cdot SE_\text{diff} = `r sprintf("%.2f", mean_difference)` \pm `r sprintf("%.2f", tcrit_8)` \times `r sprintf("%.2f", se_diff)` = [`r sprintf("%.2f", indep_out$conf.int[1])`, `r sprintf("%.2f", indep_out$conf.int[2])`]$$
 
 This is the interval R reports in the table above. It is the 95% CI for the effect, the mean difference in bird species between the two groups.
+
+This result does not show that hedgerows make no difference. The interval runs from about 5.6 fewer species without a hedgerow to about 0.4 more, so a large loss is consistent with the data. With 5 sites per group, the test had little chance of finding even a sizable effect. If the true difference were one pooled standard deviation, about 2 species, this design would detect it only about `r round(100 * power.t.test(n = 5, delta = 1, sd = 1)$power)`% of the time.
 
 Cohen's $d$ for two independent groups divides the mean difference by the pooled standard deviation, $\text{Cohen's } d = (\bar{x}_A - \bar{x}_B)/s_p$. Here $s_p = 2.04$, so Cohen's $d = -2.6/2.04 = -1.28$. Sites without a hedgerow averaged 1.28 pooled standard deviations fewer bird species than sites with one.
 
@@ -615,7 +594,7 @@ Note the paired write-up never mentions the before and after means separately. T
 
 ## The Mann-Whitney-Wilcoxon test {#sec-7mww}
 
-The same check applies to the independent-samples $t$-test. Many cities are replacing orange sodium streetlights with white LED lights, and ecologists want to know whether the switch changes how much bats use lit areas. Researchers placed acoustic detectors at 8 sites under sodium lights and 8 sites under LED lights and counted bat passes per night, the number of times a bat flew past the detector. The data in this example are invented. @fig-7mwwdesign gives the design.
+The Mann-Whitney-Wilcoxon test is the rank-based alternative to the independent-samples $t$-test. Many cities are replacing orange sodium streetlights with white LED lights, and ecologists want to know whether the switch changes how much bats use lit areas. Researchers placed acoustic detectors at 8 sites under sodium lights and 8 sites under LED lights and counted bat passes per night, the number of times a bat flew past the detector. The data in this example are invented. @fig-7mwwdesign gives the design.
 
 ```{r}
 #| label: fig-7mwwdesign
@@ -655,7 +634,7 @@ knitr::kable(
 
 $t(14) = 2.54$, $p = 0.024$, a significant result. Bat activity looks higher under sodium lights.
 
-**Step 2: wait, we forgot to check the assumptions.** The check belongs before the test, so that the result can't influence which test you choose (@sec-6assumptions).
+**Step 2: wait, we forgot to check the assumptions.** The check belongs before the test, so that the result can't influence which test you choose (@sec-6assumptions). The restoration example did it in the right order.
 
 ```{r}
 #| label: fig-7bats-boxplot
@@ -920,6 +899,8 @@ With the row and column totals fixed, filling in two cells of the No column dete
 
 Here every land use has 50 blocks, so the raw counts already compare fairly. With unequal row totals they would not, which is why we divide within each row. Residential and commercial blocks topped 40°C three to four times as often as parkland blocks. The test says the two variables are related, but, like correlation, it does not by itself establish that land use *causes* the heat.
 
+Satellite images can cover far more than 150 blocks. With 20,000 residential and 20,000 commercial blocks, shares of 50% and 52% would also give $p < 0.001$. The shares show whether a difference is large enough to matter, and the $p$-value does not.
+
 @tbl-7card-chiindep summarizes the chi-square test of independence.
 
 +:---------------+:------------------------------------------------------------------------------+
@@ -967,5 +948,5 @@ Give the counts as well as the statistic, because the counts are what a reader c
 -   **Rank-based tests trade power for weaker assumptions.** The Wilcoxon signed-rank and Mann-Whitney-Wilcoxon tests ask the same questions as the one-sample or paired and the independent-samples $t$-tests, but work from ranks instead of raw magnitudes.
 -   **The sign test uses even less of the data.** It looks only at the direction of each difference. On the same restoration data, the $t$-test, signed-rank test, and sign test gave $p$-values of 0.026, 0.057 and 0.508, because each one uses less of the data than the last.
 -   **Nonparametric tests have their own assumptions.** The signed-rank test assumes the differences are symmetric about their median. Mann-Whitney-Wilcoxon assumes the two distributions have the same *shape*, which is not the same as equal variance. State the assumption you are actually making.
--   **Check assumptions before you run a test.** Choosing the test after seeing its result lets the result decide the test. Both worked examples ran the parametric test first only to show how its $p$-value can mislead when an assumption fails.
+-   **Check assumptions before you run a test.** Choosing the test after seeing its result lets the result decide the test. The restoration example checked first. The bat example ran the $t$-test first only to show how its $p$-value can mislead when an assumption fails.
 -   **The test of independence handles two categorical variables.** The chi-square test of independence asks whether two categorical variables measured on the same units are related, by comparing each cell's count with the count expected if they were unrelated.
