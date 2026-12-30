@@ -706,7 +706,7 @@ stat_hist <- function(var, title, x_lab, ref, fill = NULL) {
 
 ```
 
-The mean and median panels center on 100. The maximum panel centers well above 100, at about `r round(mean(all_df$sample_max))`, so the largest value in a sample is a poor estimate of the population mean. The SD panel, computed with R's `sd()`, centers close to 15 at $n = 50$. @fig-3sampdistsd, later in this chapter, shows that with small samples the SD computed by dividing by $n$ falls well below 15 on average.
+The mean and median panels center on 100. The maximum panel centers well above 100, at about `r round(mean(all_df$sample_max))`, so the largest value in a sample is a poor estimate of the population mean. The SD panel, computed with R's `sd()`, centers close to 15 at $n = 50$. @fig-3estimatorbiasB, later in this chapter, shows that with small samples the SD computed by dividing by $n$ falls well below 15 on average.
 
 ## The standard error {#sec-3se}
 
@@ -1087,7 +1087,7 @@ knitr::kable(data.frame(Observation = 1:10,
 
 The two columns are close but not identical, because $\bar{x}$ and $s$ are estimates of $\mu = 100$ and $\sigma = 25$ from only ten observations.
 
-Once you standardize a score, areas under the normal curve tell you how unusual it is. About 68% of $z$-scores fall between −1 and 1, so those values are common. About 13.6% fall between 1 and 2, and another 13.6% between −2 and −1. Values beyond ±2 are rare. About 2.1% fall between 2 and 3 on each side, and about 0.1% fall beyond 3 on each side.
+Once you standardize a score, areas under the normal curve tell you how unusual it is. @fig-3normalSDspercents labels those areas. A $z$-score between −1 and 1 is common, and one beyond ±2 is rare.
 
 ## Estimating population parameters
 
@@ -1181,65 +1181,19 @@ This $s_{n-1}^2$ is an unbiased estimator of $\sigma^2$, so its average across m
 
 ### Simulating bias
 
-The sample 3, 4, 8 shows why the distances run short. Bias is about the average over many samples, and a single sample's SD can come out above $\sigma$ or below it. To check the average, we create a sampling distribution of the standard deviation. Return to the river from @fig-3samplestats, where the population of phosphorus readings has mean 100 µg/L and standard deviation 15 µg/L. If we draw 20,000 samples of size $n = 2$ and compute the SD of each, dividing by $n$, the histogram of those 20,000 values looks like @fig-3sampdistsd. If the sample SD had no bias, the average of the 20,000 sample SDs would be close to 15.
+The sample 3, 4, 8 shows why the distances run short. Bias is about the average over many samples, and a single sample's SD can come out above $\sigma$ or below it. To check the average, we draw many samples and average their SDs. Return to the river from @fig-3samplestats, where the population of phosphorus readings has mean 100 µg/L and standard deviation 15 µg/L.
 
-```{r}
-#| label: fig-3sampdistsd
-#| fig-cap: "Sampling distribution of the uncorrected sample SD (divide by n) for 20,000 samples of n = 2. The true population SD is 15 (orange dashed line). The average sample SD is about 8.5 (blue line)."
-#| fig-alt: "Histogram of 20,000 simulated sample standard deviations, each computed from a sample of size 2 drawn from a population with true standard deviation 15. An orange dashed vertical line marks that true value of 15, labeled Population SD. A solid blue vertical line, labeled with the average of about 8.5, is well to the left of it. The bulk of the histogram is to the left of the orange line, with a long right tail, showing that most samples of size 2 underestimate the true standard deviation."
-
-sd_biased <- function(x) sqrt(mean((x - mean(x))^2))
-
-pop_mean <- 100
-pop_sd <- 15
-
-sds_n2 <- replicate(20000, sd_biased(rnorm(2, pop_mean, pop_sd)))
-
-ggplot(data.frame(s = sds_n2), aes(x = s)) +
-  geom_histogram(binwidth = 2, boundary = 0) +
-  geom_vline(xintercept = pop_sd, linetype = "dashed", colour = "orange", linewidth = 0.8) +
-  annotate("text", x = pop_sd, y = Inf, label = "Population SD", hjust = -0.05, vjust = 1.5, colour = "darkorange3") +
-  geom_vline(xintercept = mean(sds_n2), colour = "#10377f", linewidth = 0.8) +
-  annotate("text", x = mean(sds_n2), y = Inf, label = paste0("average = ", sprintf("%.1f", mean(sds_n2))),
-           hjust = 1.05, vjust = 1.5, colour = "#10377f") +
-  xlim(0, 60) +
-  xlab("Sample standard deviation (n = 2)") +
-  ylab("Count")
-```
-
-Even though the true $\sigma$ is 15, the average sample SD is only about 8.5. The sampling distribution of the sample mean, by contrast, is centered on $\mu$.
-
-Repeating the simulation at each sample size up to 10 compares the two estimators:
-
-- @fig-3estimatorbiasA shows that the sample mean stays centered on $\mu$ (unbiased).
-
-- @fig-3estimatorbiasB shows that the sample SD underestimates $\sigma$ when $n$ is small, though the bias shrinks as $n$ grows.
-
-```{r}
-#| label: fig-3estimatorbiasA
-#| fig-cap: "The sample mean is an unbiased estimator of the population mean."
-#| fig-alt: "Scatter plot of average sample mean against sample size, from 1 to 10, connected by a blue line with blue points. The points hover close to 100 at every sample size, showing no systematic drift as sample size increases."
-
-ns <- 1:10
-avg_mean <- sapply(ns, function(n) mean(replicate(5000, mean(rnorm(n, pop_mean, pop_sd)))))
-avg_sd   <- sapply(ns, function(n) mean(replicate(5000, sd_biased(rnorm(n, pop_mean, pop_sd)))))
-df_bias <- data.frame(n = ns, avg_mean = avg_mean, avg_sd = avg_sd)
-
-ggplot(df_bias, aes(x = n, y = avg_mean)) +
-  geom_line(color = "#10377f") +
-  geom_point(color = "#10377f", size = 2) +
-  scale_x_continuous(breaks = 1:10) +
-  ylim(96, 104) +
-  xlab("Sample size") +
-  ylab("Average sample mean")
-```
-
-@fig-3estimatorbiasB shows the sample standard deviation as a function of sample size. Each point is the average of 5,000 sample SDs, all from samples of the size on the x-axis. The dark blue line divides by $n$, as in @sec-2sd. The light blue line divides by $n - 1$, the corrected version from the previous section. Unlike the mean, the uncorrected sample standard deviation does not center on the population value. Small samples especially understate variability. The dark blue line averages about 8.5 at $n = 2$ and is still about 1 below 15 at $n = 10$.
+@fig-3estimatorbiasB shows the average sample SD at each sample size from 2 to 10. Each point is the average of 5,000 sample SDs, all from samples of the size on the x-axis. If the sample SD had no bias, every point would fall on the orange line at 15. The dark blue line divides by $n$, as in @sec-2sd. It averages about 8.5 at $n = 2$ and is still about 1 below 15 at $n = 10$. The light blue line divides by $n - 1$, the corrected version from the previous section. It is closer to 15 at every sample size, and both lines get closer as $n$ grows. The sample mean has no such bias. Its average is $\mu$ at every sample size.
 
 ```{r}
 #| label: fig-3estimatorbiasB
 #| fig-cap: "The sample standard deviation is a biased estimator of the population standard deviation. Each point is the average of 5,000 sample SDs at that sample size, computed by dividing by n (dark blue) or by n - 1 (light blue). The orange dashed line marks the population SD, 15."
 #| fig-alt: "Line plot of the average of 5,000 sample standard deviations against sample size, from 2 to 10, with two series and an orange dashed horizontal reference line at the true population SD of 15. The dark blue series, dividing by n, starts near 8.5 at sample size 2 and climbs toward 15 but is still about 1 below it at sample size 10. The light blue series, dividing by n minus 1, starts near 12 at sample size 2 and is close to 15 by sample size 10. Both series are below the reference line at every sample size, and the gap is largest at the smallest sample sizes."
+
+sd_biased <- function(x) sqrt(mean((x - mean(x))^2))
+
+pop_mean <- 100
+pop_sd <- 15
 
 ns_b <- 2:10
 avg_sd_n  <- sapply(ns_b, function(n) mean(replicate(5000, sd_biased(rnorm(n, pop_mean, pop_sd)))))
