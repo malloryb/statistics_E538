@@ -263,6 +263,8 @@ Rare events still happen. A difference in the gold zone of @fig-4simdecision can
 
 Where the gold zone ends is a judgment call. A stricter line means fewer false alarms, where we conclude there is an effect when there is none, and more missed real effects. A looser line means the reverse. Researchers standardize that call with a convention, $\alpha = 0.05$, defined later in this chapter. It is 1 in 20. Because 5% of 10,000 is 500, the most extreme 500 of the 10,000 replications would count as rare enough. That line is far looser than the red zone, which contains only differences chance never produced.
 
+The flood arithmetic applies to this line too. Suppose a monitoring program runs 30 independent tests, each with a 5% chance of a false alarm, and no real effect exists in any of them. The chance of at least one false alarm is $1 - 0.95^{30} = 0.79$, or 79%.
+
 ## Hypothesis tests
 
 ### The null and alternative hypotheses {#sec-4hypotheses}
@@ -276,8 +278,6 @@ Comparing two groups needs the tests in @sec-twosample. From here on we compare 
 **The alternative hypothesis, $H_a$,** is the claim that the population mean does not equal $\mu_0$. It can also point in one direction only, larger or smaller. @sec-tails covers when that is justified.
 
 $$H_0:\ \mu = \mu_0 \qquad H_a:\ \mu \neq \mu_0$$
-
-In the bat example, $H_0$ would say the two groups of caves have the same population mean, $\mu_A = \mu_B$.
 
 **Null value notation.** In this chapter, hypotheses are about the population mean $\mu$, compared with the constant $\mu_0$. The sample mean $\bar{x}$ is never part of $H_0$ or $H_a$. It is the evidence we bring to test them.
 
@@ -646,7 +646,7 @@ All three routes use the same two numbers, the distance $\bar{x} - \mu_0$ and th
 
 3.  **$p$-value.** Compute the $p$-value for your observed statistic under $H_0$ and compare to $\alpha$. Reject $H_0$ if $p<\alpha$.
 
-The numbers in this example are invented. A county averages daily PM2.5 over $n = 36$ days and gets $\bar{x} = 14.1$ µg/m³. The county's target is $\mu_0 = 12$, and $\sigma = 6$ is treated as known. The code below works out what each route needs, with `qnorm()` for the critical value and `pnorm()` for the $p$-value.
+The numbers in this example are invented. A county averages daily PM2.5 over $n = 36$ days and gets $\bar{x} = 14.1$ µg/m³. The county's target is $\mu_0 = 12$, and $\sigma = 6$ is treated as known. The test is two-tailed because the county would act on a difference in either direction. A mean above the target would call for new pollution controls, and a mean below it would make the county eligible for a clean-air grant. The code below works out what each route needs, with `qnorm()` for the critical value and `pnorm()` for the $p$-value.
 
 ```{r}
 #| echo: true
@@ -858,7 +858,7 @@ A $p$-value keeps $H_0$ to the right of the bar, the way $P(\text{exceed} \mid \
 
 Test outcomes are binary: we either reject $H_0$ or fail to reject $H_0$. Failing to reject means this design did not separate the effect from chance, and the data are consistent with $H_0$. It never means the effect is zero, so we never *accept* $H_0$. Sampling variability means we can't prove $H_0$ is true. Similarly, we don't formally *accept* $H_a$, but we can say the results provide support for $H_a$ when $H_0$ is rejected.
 
-Report the exact $p$ and the confidence interval. For the PM2.5 example, that is $p = `r sprintf("%.3f", p_pm)`$ and 95% CI [`r sprintf("%.2f", ci_pm[1])`, `r sprintf("%.2f", ci_pm[2])`] µg/m³. @sec-errors-power adds effect size to this list.
+Report the effect in its own units, with the confidence interval, the test statistic and the exact $p$. For the PM2.5 example, the sample mean of 14.1 µg/m³ is `r sprintf("%.1f", xbar_pm - mu0_pm)` µg/m³ above the target, 95% CI for the mean [`r sprintf("%.2f", ci_pm[1])`, `r sprintf("%.2f", ci_pm[2])`] µg/m³, $z = `r sprintf("%.2f", z_pm)`$, $n = 36$, $p = `r sprintf("%.3f", p_pm)`$. @sec-errors-power adds a standardized effect size to this list.
 
 **The interval says how far above the target the mean could be.** The whole interval is above 12, so the county's mean could be as little as `r sprintf("%.2f", ci_pm[1] - mu0_pm)` µg/m³ over the target or as much as `r sprintf("%.2f", ci_pm[2] - mu0_pm)` µg/m³ over it. A county might respond very differently to those two amounts. The test's decision, reject, is the same either way, so report the interval and read both ends of it.
 
@@ -924,9 +924,7 @@ decision_panel(xbar = -0.4)
 ```
 
 ::: {.callout-caution title="Warning: A significant result does not say what caused it"}
-Every hypothesis test in this book asks one question, whether chance alone could have produced this result. Other methods start from two or more candidate explanations, say a steady linear decline versus a sharp threshold response, and ask which one the data support better.
-
-Rejecting chance as the explanation tells you that *something* is going on, but not always *what*.
+Every hypothesis test in this book asks one question, whether chance alone could have produced this result. Rejecting $H_0$ is evidence against sampling error as the whole explanation. @tbl-4three-explanations lists two other explanations, a real effect and a confound, and the test cannot tell them apart. The design of the study can. Unless the units were assigned to groups at random, a confound is still possible (@sec-2confound).
 :::
 
 @tbl-4card-z summarizes the one-sample $z$-test.
@@ -950,7 +948,9 @@ Rejecting chance as the explanation tells you that *something* is going on, but 
 |                |                                                                                                                            |
 |                | Known before collecting data, from the standard normal (about 2 by the 68-95-99.7 rule)                                    |
 +----------------+----------------------------------------------------------------------------------------------------------------------------+
-| Report         | $\bar{x}$ and 95% CI                                                                                                       |
+| Report         | $\bar{x} - \mu_0$, the effect in the units of the data                                                                     |
+|                |                                                                                                                            |
+|                | $\bar{x}$ and 95% CI                                                                                                       |
 |                |                                                                                                                            |
 |                | $z$ and $n$                                                                                                                |
 |                |                                                                                                                            |
@@ -1043,13 +1043,15 @@ grid.arrange(
 **Use this rule of thumb:**
 
 - Two-tailed (default): You care whether $\mu$ differs from $\mu_0$ in either direction.
-- One-tailed (only if justified): Differences in the opposite direction are scientifically irrelevant and would not change your decision or action.
+- One-tailed (only if both conditions hold):
+    - the direction is set *before* seeing the data, and
+    - a result in the other direction would lead to the same action as no result.
 
-@sec-5tails turns the second bullet, whether a result in the other direction would change your action, into a question you can answer before collecting data.
+@sec-5tails applies the second condition to two examples.
 
 At $\alpha = 0.05$, a one-tailed test's critical value is 1.645 instead of 1.96, so it *rejects on less evidence, but only in the direction you named in advance*. If the effect goes the other way, a one-tailed test cannot detect it at all, however large it is. Most studies should not give that up, because a result in the unexpected direction is often the most useful thing a study finds.
 
-Choose the direction before you see the data. Picking the tail afterward, because it gives the smaller $p$-value, makes your actual chance of a Type I error, rejecting a true $H_0$, higher than the $\alpha$ you report.
+The first condition protects your error rate. Picking the tail afterward, because it gives the smaller $p$-value, makes your actual chance of a Type I error, rejecting a true $H_0$, higher than the $\alpha$ you report.
 
 ## Chapter Summary
 
