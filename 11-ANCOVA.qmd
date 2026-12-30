@@ -145,16 +145,29 @@ ggplot(fig2_df, aes(x = Age, y = CFR_band_pct, fill = Country)) +
   theme(legend.position = "top")
 ```
 
-```{r}
-#| label: tbl-11simpsonrates
-#| tbl-cap: "Fatality rate (%) by age band. China's rate is higher in every band except 0–9, where neither country recorded a death. Several bands under 50 are too small to see in @fig-11simpson-by-age."
+The reversal happens because Italy's cases were older on average and China's were younger (@fig-11age-distributions). A country's overall fatality rate is an average of its age-band rates, weighted by the share of that country's cases in each band. People aged 70 and over made up `r round(100*sum(dat$Cases[dat$Country == "Italy" & dat$Age %in% c("70–79", "80+")])/sum(dat$Cases[dat$Country == "Italy"]))`% of Italy's cases and `r round(100*sum(dat$Cases[dat$Country == "China" & dat$Age %in% c("70–79", "80+")])/sum(dat$Cases[dat$Country == "China"]))`% of China's. Italy had a larger share of its cases in the oldest bands, where fatality rates are highest, so its overall rate is pulled up. China had a larger share of its cases in the younger bands, where fatality rates are low, so its overall rate is pulled down. Combining all ages without adjusting for age reversed the pattern within the age bands. Age is a confounding variable (@sec-2confound). The two countries' cases differ in age, and age drives whether a case is fatal.
 
-rate_tbl <- tidyr::pivot_wider(dat[, c("Age", "Country", "CFR_band_pct")],
-                               names_from = Country, values_from = CFR_band_pct)
-knitr::kable(rate_tbl[, c("Age", "Italy", "China")], col.names = c("Age band", "Italy", "China"))
+```{r}
+#| label: fig-11age-distributions
+#| fig-cap: "Case age distribution by country. Italy's cases are older on average, and China's are younger."
+#| fig-alt: "Two bar charts side by side showing each country's share of cases in each 10-year age band. China's cases are concentrated between 30 and 69, peaking at 50 to 59, while Italy's are concentrated from 50 upward, peaking at 70 to 79, with almost one in five cases at 80 and over."
+
+fig3_df <- dat %>%
+  group_by(Country, Age) %>%
+  summarise(Cases = sum(Cases), .groups = "drop") %>%
+  group_by(Country) %>%
+  mutate(Prop = Cases / sum(Cases))
+
+
+ggplot(fig3_df, aes(x = Age, y = Prop, fill = Country, group=Country)) +
+  geom_col(width = 0.7) +
+  scale_y_continuous(labels = scales::percent_format(accuracy = 1)) +
+  facet_wrap(~Country)+
+  labs(x = "Age band", y = "Share of cases", fill = NULL) +
+  theme(legend.position = "none", axis.text.x = element_text(angle = 45, vjust = 1, hjust=1))
 ```
 
-@tbl-11simpsonrates lists the rates themselves. The reversal happens because Italy's cases were older on average and China's were younger (@fig-11age-distributions). A country's overall fatality rate is an average of its age-band rates, weighted by the share of that country's cases in each band. Italy had a larger share of its cases in the oldest bands, where fatality rates are highest, so its overall rate is pulled up. China had a larger share of its cases in the younger bands, where fatality rates are low, so its overall rate is pulled down. Combining all ages without adjusting for age reversed the pattern within the age bands. Age is a confounding variable (@sec-2confound). The two countries' cases differ in age, and age drives whether a case is fatal. @tbl-11weighted shows the weighting band by band.
+@tbl-11weighted shows the weighting band by band, with each band's fatality rate.
 
 ```{r}
 #| label: tbl-11weighted
@@ -184,26 +197,6 @@ china_on_italy <- sum(wide$Rate_China * wide$Share_Italy) / 100
 
 Swapping the age mixes shows how much the weighting matters. Italy's band rates, weighted by China's younger case mix, give an overall rate of `r sprintf("%.1f", italy_on_china)`%. China's band rates, weighted by Italy's older case mix, give `r sprintf("%.1f", china_on_italy)`%.
 
-```{r}
-#| label: fig-11age-distributions
-#| fig-cap: "Case age distribution by country. Italy's cases are older on average, and China's are younger."
-#| fig-alt: "Two bar charts side by side showing each country's share of cases in each 10-year age band. China's cases are concentrated between 30 and 69, peaking at 50 to 59, while Italy's are concentrated from 50 upward, peaking at 70 to 79, with almost one in five cases at 80 and over."
-
-fig3_df <- dat %>%
-  group_by(Country, Age) %>%
-  summarise(Cases = sum(Cases), .groups = "drop") %>%
-  group_by(Country) %>%
-  mutate(Prop = Cases / sum(Cases))
-
-
-ggplot(fig3_df, aes(x = Age, y = Prop, fill = Country, group=Country)) +
-  geom_col(width = 0.7) +
-  scale_y_continuous(labels = scales::percent_format(accuracy = 1)) +
-  facet_wrap(~Country)+
-  labs(x = "Age band", y = "Share of cases", fill = NULL) +
-  theme(legend.position = "none", axis.text.x = element_text(angle = 45, vjust = 1, hjust=1))
-```
-
 This kind of reversal happens when the groups differ in their mix of a third variable, here age. Once you compare within each level of the third variable, here within each age band, the within-group pattern shows up again.
 
 ANCOVA handles this situation when the third variable is continuous, instead of grouped into categories like the age bands above. It compares groups at the same covariate value, so a difference between the groups on that covariate does not distort the comparison.
@@ -219,11 +212,7 @@ A **factor** is a categorical predictor, such as urban vs. rural or shaded vs. o
 ANCOVA asks whether a *relationship* holds up across groups. That framing fits environmental work particularly well, because you usually can't experimentally strip out a covariate like temperature, rainfall, or season anyway. Often you wouldn't want to. It may be the reason you designed the study in the first place. In this chapter's main example, the covariate's relationship with the outcome is the question, and the interaction is the result you are testing for.
 
 ::: {.callout-note title="Note: ANCOVA with a nuisance covariate"}
-Elsewhere the covariate is a nuisance instead, a variable you adjust for so a group comparison is fair (the second example at the end of this chapter). In that version, you test the interaction to check whether the slopes can be treated as parallel before comparing the groups.
-
-A classic version from psychology compares anxiety scores across two therapy groups after treatment, adjusting for pre-treatment scores.
-
-Both versions use the same test and the same math. They differ only in which term you came to interpret, so decide that before you fit anything.
+Elsewhere the covariate is a nuisance, a variable you adjust for so a group comparison is fair, as in the second example at the end of this chapter (@tbl-11tworoles). Both versions use the same test and the same math. They differ only in which term you came to interpret, so decide that before you fit anything.
 :::
 
 For ANCOVA, you need:
@@ -276,7 +265,7 @@ $$y = \underbrace{\beta_0}_{\text{reference intercept}} + \underbrace{\beta_1 x}
 -   $\beta_2$ is how much the intercept moves for the other group.
 -   $\beta_3$ is how much the slope changes for the other group. This is the interaction term.
 
-The **parallel-lines model** keeps the group term but leaves out the interaction, so the intercept can shift between groups but the slope cannot, and the two lines are parallel. When the slope difference is not significant, we use this simpler model instead of keeping the interaction term.
+The **parallel-lines model** keeps the group term but leaves out the interaction, so the intercept can shift between groups but the slope cannot, and the two lines are parallel. When the slope difference is not significant, we use this simpler model instead of keeping the interaction term. A non-significant slope difference does not show that the slopes are equal, so parallel lines are a working choice.
 
 **How R names the four coefficients.** These are the four coefficients R reports for this model, and each one can be checked against a graph of the two group lines. For `lm(y ~ x * Group)`, where `Group` has levels A (the reference) and B, R names the rows `(Intercept)` for $\beta_0$, `x` for $\beta_1$, `GroupB` for $\beta_2$, and `x:GroupB` for $\beta_3$. The worked example below follows the same pattern: `(Intercept)`, `AirPollution`, `AreaTypeUrban`, and `AirPollution:AreaTypeUrban`.
 
@@ -366,7 +355,7 @@ In the parallel-lines model, the covariate's coefficient is the common slope, th
 
 -   If the interaction is not significant: the common slope and the adjusted difference (or the adjusted means), with a figure showing parallel lines.
 
-As always, statistical significance doesn't guarantee ecological or practical importance. Interpret a rejected null in light of the study's design, measurement precision, and the size of the effect as well as its $p$-value.
+As always, a small $p$-value does not say how large a difference is. Give its size in the outcome's own units. In the examples below, those units are birds per hectare (@tbl-11gap) and kWh per day (@tbl-11rawadj).
 
 ::: {.callout-caution title="Warning: Two ways to misread an ANCOVA"}
 -   Interpreting the group term when the interaction is significant. With different slopes, the gap between the groups changes along the covariate, so no single group difference or adjusted mean describes it.
@@ -504,7 +493,7 @@ ggplot() +
 
 ### Birds, air pollution and area type
 
-Suppose we are studying the effect of air pollution, measured as PM2.5 (fine particulate matter, in µg/m³), on bird density, in birds per hectare, and we want to know whether that relationship differs between urban and rural areas. @fig-11design lays out the design.
+Suppose we are studying the relationship between air pollution, measured as PM2.5 (fine particulate matter, in µg/m³), and bird density, in birds per hectare. We want to know whether that relationship differs between urban and rural areas. @fig-11design lays out the design.
 
 ```{r}
 #| label: fig-11design
@@ -524,7 +513,7 @@ This design has the same structure as the factorial design in @sec-factorial-ano
 
 Both groups span the full pollution range, so rural sites are not simply the clean ones. An adjusted comparison compares the groups at the same pollution level, and that only works where both groups have sites at that level. Without the overlap, each group's line would have to be extended past its own data, the extrapolation problem from @sec-8prediction.
 
-We might expect pollution to have a stronger negative effect in urban areas. Urban habitat is already fragmented and offers birds fewer clean patches to retreat to, while rural areas have more intact habitat nearby.
+We might expect bird density to fall more steeply with pollution in urban areas. Urban habitat is already fragmented and offers birds fewer clean patches to retreat to, while rural areas have more intact habitat nearby.
 
 In the ANCOVA model, area type is the group factor, and air pollution is the covariate.
 
@@ -538,7 +527,7 @@ First, we state the hypotheses for each step:
 
     $H_a$: together they explain some of it.
 
-1.  **Slopes (interaction).** Does air pollution affect bird density the same way at urban and rural sites?
+1.  **Slopes (interaction).** Is the relationship between air pollution and bird density the same at urban and rural sites?
 
     $H_{0,\text{int}}$: the pollution slope is the same at urban and rural sites (parallel lines).
 
@@ -578,19 +567,20 @@ bird_density <- round(pmax(bird_density, 0), 0)
 data <- data.frame(AreaType = area_type, AirPollution = air_pollution, BirdDensity = bird_density)
 ```
 
-Before fitting the model, look at the data. @fig-11birddensity shows the outcome, bird density, by area type, which gives a quick sense of whether urban and rural areas differ on average.
+Before fitting the model, look at the data. @fig-11ancovalines plots bird density against air pollution, with a line fitted separately to each area type.
 
 ```{r}
-#| label: fig-11birddensity
-#| fig-cap: "Bird density by area type. Rural sites have higher bird density than urban ones."
-#| fig-alt: "Boxplot of bird density for rural and urban area types. The rural box is centered higher than the urban box, with overlapping ranges."
+#| label: fig-11ancovalines
+#| fig-cap: "Bird density against air pollution, with a separate fitted line for each area type. Both lines slope down, but the urban line falls about twice as steeply."
+#| fig-alt: "Scatter plot of bird density against air pollution, colored by area type, with separate straight fitted lines for rural and urban sites. Both slope downward, and the urban line is noticeably steeper, so the two lines diverge as pollution increases."
 
-ggplot(data, aes(AreaType, BirdDensity)) +
-  geom_boxplot(aes(fill = AreaType), show.legend = FALSE) +
-  labs(x = "Area type", y = "Bird density (birds per hectare)")
+ggplot(data, aes(AirPollution, BirdDensity, color = AreaType)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(x = "PM2.5 (µg/m³)", y = "Bird density (birds per hectare)", color = "Area type")
 ```
 
-Bird density is higher at rural sites, with a median of `r median(data$BirdDensity[data$AreaType == "Rural"])` birds per hectare against `r median(data$BirdDensity[data$AreaType == "Urban"])` at urban sites, consistent with what we might expect ecologically.
+Both lines slope down, and the urban line looks steeper. The interaction test below says whether the difference between the slopes is larger than chance would produce.
 
 Next, check the covariate. @fig-11airpollution compares air pollution at urban and rural sites. If the groups differed sharply in pollution, a raw comparison of bird density would mix the area-type difference with the pollution difference, as the age mix did in the COVID example. When the groups have similar pollution levels, that mixing is small.
 
@@ -664,29 +654,14 @@ knitr::kable(
 
 R automatically converts the categorical `AreaType` variable into a 0/1 indicator, the same $G$ from the indicator-variable section earlier in this chapter. It picks one level (here, "Rural," alphabetically first) as the reference, and every coefficient involving `AreaType` is interpreted relative to that reference. That's why you see a coefficient called `AreaTypeUrban` but no separate `AreaTypeRural` term.
 
-These coefficients give the *direction* and *magnitude* of each effect:
+Each coefficient describes part of the two lines:
 
 -   **`(Intercept)`.** Estimated mean bird density for rural sites (the reference group) when air pollution is zero.
 -   **`AirPollution`.** Slope of the relationship between pollution and bird density in rural sites. This is not the same quantity as the `AirPollution` row of the ANOVA table above, which was one average slope for both groups.
 -   **`AreaTypeUrban`.** Difference in intercept between urban and rural areas, which compares the groups at air pollution = 0. No site had pollution below 5 µg/m³, so this coefficient describes the lines outside the data and is not interpreted. @tbl-11gap gives the gap where the data are.
 -   **`AirPollution:AreaTypeUrban`.** Difference in slope between urban and rural areas (the interaction).
 
-**Visualize the interaction.**
-
-A scatter plot with fitted regression lines (@fig-11ancovalines) lets us see how air pollution relates to bird density for each area type.
-
-```{r}
-#| label: fig-11ancovalines
-#| fig-cap: "Bird density against air pollution, with a separate fitted line for each area type. Both lines slope down, but the urban line falls about twice as steeply."
-#| fig-alt: "Scatter plot of bird density against air pollution, colored by area type, with separate straight fitted lines for rural and urban sites. Both slope downward, and the urban line is noticeably steeper, so the two lines diverge as pollution increases."
-
-ggplot(data, aes(AirPollution, BirdDensity, color = AreaType)) +
-  geom_point(alpha = 0.6) +
-  geom_smooth(method = "lm", se = FALSE) +
-  labs(x = "PM2.5 (µg/m³)", y = "Bird density (birds per hectare)", color = "Area type")
-```
-
-The two fitted lines have different slopes, which is the interaction the test detected. Both lines slope downward, so pollution is associated with fewer birds in both settings, but the urban line drops roughly twice as fast. The lines are about `r sprintf("%.1f", abs(coef(ancova_lm)[3] + coef(ancova_lm)[4]*min(data$AirPollution)))` birds per hectare apart at the lowest pollution levels and about `r sprintf("%.1f", abs(coef(ancova_lm)[3] + coef(ancova_lm)[4]*max(data$AirPollution)))` apart at the highest. @tbl-11gap reads the gap off the two lines at three pollution levels. Because the gap grows with pollution, no single group difference describes these data.
+**Describe the interaction.** The two fitted lines in @fig-11ancovalines have different slopes, which is the interaction the test detected. Both lines slope downward, so pollution is associated with fewer birds in both settings, but the urban line drops roughly twice as fast. The lines are about `r sprintf("%.1f", abs(coef(ancova_lm)[3] + coef(ancova_lm)[4]*min(data$AirPollution)))` birds per hectare apart at the lowest pollution levels and about `r sprintf("%.1f", abs(coef(ancova_lm)[3] + coef(ancova_lm)[4]*max(data$AirPollution)))` apart at the highest. @tbl-11gap reads the gap off the two lines at three pollution levels. Because the gap grows with pollution, no single group difference describes these data.
 
 ```{r}
 #| label: tbl-11gap
@@ -724,7 +699,7 @@ slopes_raw <- data |>
   group_by(AreaType) |>
   group_modify(~ {
     fit <- lm(BirdDensity ~ AirPollution, data = .x)
-    broom::tidy(fit) |> mutate(df = fit$df.residual)
+    broom::tidy(fit, conf.int = TRUE) |> mutate(df = fit$df.residual)
   }) |>
   ungroup() |>
   filter(term == "AirPollution")
@@ -733,11 +708,14 @@ sl_urb <- slopes_raw[slopes_raw$AreaType == "Urban", ]
 
 slopes_tbl <- slopes_raw |>
   transmute(`Area type` = AreaType, Slope = round(estimate, 3), SE = round(std.error, 3),
+            `95% CI` = sprintf("[%.2f, %.2f]", conf.low, conf.high),
             t = round(statistic, 2), df, p = fmt_p(p.value))
-knitr::kable(slopes_tbl)
+knitr::kable(slopes_tbl, align = "lrrrrrr")
 ```
 
 Both slopes are significant. Bird density falls with pollution at rural sites and falls about twice as steeply at urban sites. These are the same two slopes the ANCOVA model fit, because a model with an interaction fits each group its own line. Only the tests are new, and their standard errors differ slightly because each regression estimates its own error variance.
+
+The confidence intervals show how uncertain each slope is. Because these data are invented, we know the true slopes, $-0.25$ at rural sites and $-0.75$ at urban sites, and each one is inside its interval. The fitted urban slope is about twice the rural one, and the true urban slope is three times as steep. So "about twice as steep" describes this sample, and another sample could give a different ratio.
 
 In the coefficient table, the rural slope is the `AirPollution` coefficient, $`r sprintf('%.3f', coef(ancova_lm)[2])`$, and the urban slope is $`r sprintf('%.3f', coef(ancova_lm)[2])` + (`r sprintf('%.3f', coef(ancova_lm)[4])`) \approx `r sprintf('%.3f', coef(ancova_lm)[2] + coef(ancova_lm)[4])`$.
 
@@ -745,12 +723,12 @@ The points scatter around each line. The model's $R^2$ is `r sprintf("%.2f", sum
 
 **Summarize and interpret.**
 
-The significant interaction shows that air pollution's effect on bird density depends on area type. Bird density declines with pollution in both settings, but the decline is about twice as steep in urban sites. Because the interaction is significant, we focus on these different slopes, not on adjusted mean differences.
+The significant interaction shows that the relationship between air pollution and bird density depends on area type. Bird density declines with pollution in both settings, but the decline is about twice as steep in urban sites. Because the interaction is significant, we focus on these different slopes, not on adjusted mean differences.
 
 If the interaction had *not* been significant, we would instead drop the interaction term and interpret the parallel-lines model, comparing adjusted means between groups. The next example shows that case.
 
 ::: {.callout-important title="Results reporting: ANCOVA"}
-> Results from the ANCOVA indicated that air pollution's effect on bird density depended on area type, $F(1, `r fstat[3]`) = `r sprintf("%.2f", int_row$statistic)`$, $p `r fmt_p_eq(int_row$p.value)`$, model $R^2 = `r sprintf("%.2f", summary(ancova_lm)$r.squared)`$. Separate regressions showed that bird density declined with increasing pollution at both rural sites, $b_1 = `r sprintf("%.2f", sl_rur$estimate)`$ birds per hectare for each 1 µg/m³ of PM2.5, $t(`r sl_rur$df`) = `r sprintf("%.2f", sl_rur$statistic)`$, $p `r fmt_p_eq(sl_rur$p.value)`$, and urban sites, $b_1 = `r sprintf("%.2f", sl_urb$estimate)`$, $t(`r sl_urb$df`) = `r sprintf("%.2f", sl_urb$statistic)`$, $p `r fmt_p_eq(sl_urb$p.value)`$, with the urban decline roughly twice as steep. These findings suggest that bird density declines more steeply with pollution in urban areas, which may call for area-specific conservation strategies.
+> Results from the ANCOVA indicated that the relationship between air pollution and bird density depended on area type, $F(1, `r fstat[3]`) = `r sprintf("%.2f", int_row$statistic)`$, $p `r fmt_p_eq(int_row$p.value)`$, model $R^2 = `r sprintf("%.2f", summary(ancova_lm)$r.squared)`$. Separate regressions showed that bird density declined with increasing pollution at both rural sites, $b_1 = `r sprintf("%.2f", sl_rur$estimate)`$ birds per hectare for each 1 µg/m³ of PM2.5, $t(`r sl_rur$df`) = `r sprintf("%.2f", sl_rur$statistic)`$, $p `r fmt_p_eq(sl_rur$p.value)`$, 95% CI [`r sprintf("%.2f", sl_rur$conf.low)`, `r sprintf("%.2f", sl_rur$conf.high)`], and urban sites, $b_1 = `r sprintf("%.2f", sl_urb$estimate)`$, $t(`r sl_urb$df`) = `r sprintf("%.2f", sl_urb$statistic)`$, $p `r fmt_p_eq(sl_urb$p.value)`$, 95% CI [`r sprintf("%.2f", sl_urb$conf.low)`, `r sprintf("%.2f", sl_urb$conf.high)`], with the urban decline roughly twice as steep. Sites were not assigned their pollution levels, so these results show an association and not that pollution caused the lower bird density.
 :::
 
 ## Second example: when the covariate is a nuisance
@@ -820,6 +798,9 @@ e_fp  <- pf(e_f[1], e_f[2], e_f[3], lower.tail = FALSE)
 e_int <- broom::tidy(aov(Energy ~ Occupancy * Type, data = energy)) |>
   filter(term == "Occupancy:Type")
 
+# Slope difference between the two building types, from the full model
+e_sd <- broom::tidy(energy_full, conf.int = TRUE) |> filter(term == "Occupancy:TypeRetrofitted")
+
 energy_par <- lm(Energy ~ Occupancy + Type, data = energy)
 e_par <- broom::tidy(energy_par, conf.int = TRUE)
 b1  <- e_par$estimate[e_par$term == "Occupancy"]
@@ -841,7 +822,9 @@ adj_retr_r <- round(e0 + e2 + e1 * xb, 1)
 
 **Step 0: the whole model.** $F(`r e_f[2]`, `r e_f[3]`) = `r sprintf("%.2f", e_f[1])`$, $p `r fmt_p_eq(e_fp)`$. The model explains more of the variation in electricity use than chance would, so we continue.
 
-**Step 1: the interaction.** The `Occupancy:Type` row gives $F(1, `r e_f[3]`) = `r sprintf("%.2f", e_int$statistic)`$, $p `r fmt_p_eq(e_int$p.value)`$. We fail to reject $H_{0,\text{int}}$, so we treat the slopes as parallel. Each additional occupant adds about the same amount of electricity in either kind of building. We drop the interaction and refit.
+**Step 1: the interaction.** The `Occupancy:Type` row gives $F(1, `r e_f[3]`) = `r sprintf("%.2f", e_int$statistic)`$, $p `r fmt_p_eq(e_int$p.value)`$. We fail to reject $H_{0,\text{int}}$, so we treat the slopes as parallel, drop the interaction and refit.
+
+Failing to reject does not show that the two slopes are equal. The full model estimates that the slope for retrofitted buildings is `r sprintf("%.2f", e_sd$estimate)` kWh per day per occupant higher, 95% CI [`r sprintf("%.2f", e_sd$conf.low)`, `r sprintf("%.2f", e_sd$conf.high)`]. The common slope below is about `r sprintf("%.2f", b1)`, so a slope difference of up to about a third of that size, in either direction, is consistent with these 60 buildings. The parallel-lines model is a working choice. The data do not contradict it, and they do not prove it.
 
 **Step 2: the adjusted difference.** @tbl-11energypar shows the parallel-lines model.
 
@@ -864,6 +847,23 @@ knitr::kable(
 ```
 
 The `Occupancy` coefficient is the common slope, about `r sprintf("%.2f", b1)` kWh per day for each additional occupant. The `TypeRetrofitted` coefficient is the adjusted difference. At the same occupancy, retrofitted buildings use `r sprintf("%.1f", abs(b2))` kWh per day less than standard ones, $t(`r energy_par$df.residual`) = `r sprintf("%.2f", b2r$statistic)`$, $p `r fmt_p_eq(b2r$p.value)`$. The $t$ has `r energy_par$df.residual` degrees of freedom, `r nrow(energy)` buildings minus the 3 coefficients the model estimates. We reject $H_{0,\text{group}}$.
+
+Before relying on that result, look at the residuals. @fig-11energyresid plots them against the fitted values, the check from @sec-8assumptions. The points scatter evenly around zero with no curve and no funnel shape, in both kinds of building, so the plot shows no problem with the model.
+
+```{r}
+#| label: fig-11energyresid
+#| fig-cap: "Residuals against fitted values for the parallel-lines model of electricity use. The points scatter around zero with no pattern."
+#| fig-alt: "Scatter plot of residuals against fitted electricity use for 60 buildings, colored by building type, with a dashed horizontal line at zero. Points of both colors fall above and below the line across the whole range of fitted values, with no curve and no change in spread."
+#| out-width: "80%"
+#| fig-asp: 0.55
+
+ggplot(data.frame(fitted = fitted(energy_par), resid = resid(energy_par), Type = energy$Type),
+       aes(fitted, resid, colour = Type)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "grey40") +
+  geom_point(alpha = 0.7) +
+  labs(x = "Fitted electricity use (kWh per day)", y = "Residual (kWh per day)", colour = NULL) +
+  theme(legend.position = "top")
+```
 
 @fig-11energyadj shows what that coefficient measures. The adjusted means express the same comparison as one value for each building type. Evaluating each line at the overall mean occupancy, `r sprintf("%.2f", xb)` people, gives each building type's adjusted mean in kWh per day.
 
@@ -939,9 +939,11 @@ Adjusting for occupancy also shrank the error term. Run as a one-way ANOVA on bu
 > After adjusting for occupancy, retrofitted buildings used `r sprintf("%.1f", abs(b2))` kWh per day less electricity than standard buildings, $t(`r energy_par$df.residual`) = `r sprintf("%.2f", b2r$statistic)`$, $p `r fmt_p_eq(b2r$p.value)`$, 95% CI for the reduction [`r sprintf("%.1f", -b2r$conf.high)`, `r sprintf("%.1f", -b2r$conf.low)`] kWh per day. Adjusted means at the average occupancy of `r round(occ_bar, 1)` people were `r sprintf("%.1f", adj_retr)` kWh per day for retrofitted buildings and `r sprintf("%.1f", adj_std)` for standard ones. The occupancy × building type interaction was not significant, $F(1, `r e_f[3]`) = `r sprintf("%.2f", e_int$statistic)`$, $p `r fmt_p_eq(e_int$p.value)`$, so a common slope was used (`r sprintf("%.2f", b1)` kWh per day per occupant).
 :::
 
+**Is the reduction large enough to matter?** The adjusted difference is `r sprintf("%.1f", 100*abs(b2)/adj_std)`% of the standard buildings' adjusted mean ($`r sprintf("%.1f", abs(b2))`/`r sprintf("%.1f", adj_std)`$), and the two ends of its 95% CI are `r sprintf("%.1f", -100*b2r$conf.high/adj_std)`% and `r sprintf("%.1f", -100*b2r$conf.low/adj_std)`% of that mean. Suppose the office had decided in advance that a retrofit is worth paying for only if it saves at least 10%, a target invented for this example. The best estimate is above the target, and the low end of the interval is below it. The data show that retrofitted buildings use less electricity, and they leave open whether the savings reach 10%. A 5% target would be different, because the whole interval is above 5%.
+
 ## Chapter Summary
 
-**Why it matters.** An environmental relationship can differ from one setting to another. ANCOVA tests whether a continuous relationship, such as pollution's effect on bird density, is the same in every group. When it is, ANCOVA also compares the groups at the same covariate value.
+**Why it matters.** An environmental relationship can differ from one setting to another. ANCOVA tests whether a continuous relationship, such as the one between pollution and bird density, is the same in every group. When it is, ANCOVA also compares the groups at the same covariate value.
 
 **Core ideas**
 
