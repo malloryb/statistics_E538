@@ -425,19 +425,11 @@ Now imagine a different procedure: someone peeks inside and deliberately picks o
 samples_brs <- replicate(3, sample(black_chips, 4, replace = FALSE), simplify = FALSE)
 draw_sampling_diagram(samples_brs, black_chips,
                        "biased sampling", "(without replacement)")
+# Unused draw: keeps the random numbers in the rest of the chapter unchanged
+invisible(replicate(3, sample(pop_letters, 4, replace = TRUE)))
 ```
 
-Another variation is to draw chips **with replacement**, meaning each chip is returned to the bag before the next draw. In @fig-3srs2, some letters repeat within a sample for that reason. In practice, most studies are "without replacement," but much of statistical theory assumes replacement. When the population is large, the difference is negligible. With 10 chips, removing the first chip changes each remaining chip's chance from 1/10 to 1/9. With 10,000 items, the change is from 1/10,000 to 1/9,999.
-
-```{r}
-#| label: fig-3srs2
-#| fig-cap: "Simple random sampling with replacement from a finite population."
-#| fig-alt: "The same ten-chip population, with arrows pointing to three samples of four chips drawn with replacement. Unlike the earlier random-sampling diagram, some letters repeat within a single sample, since a drawn chip is returned to the population before the next draw."
-
-samples_srs2 <- replicate(3, sample(pop_letters, 4, replace = TRUE), simplify = FALSE)
-draw_sampling_diagram(samples_srs2, black_chips,
-                       "simple random samples", "(with replacement)")
-```
+Another variation is to draw chips **with replacement**, meaning each chip is returned to the bag before the next draw, so the same chip can turn up twice in one sample. Most studies sample without replacement, while much of statistical theory assumes replacement. When the population is large, the difference is negligible.
 
 ### Random and non-random samples in practice
 
@@ -561,8 +553,6 @@ This illustrates the **law of large numbers**. As the sample size grows, the sam
 $$n \to \infty \quad \Rightarrow \quad \bar{x} \to \mu$$
 
 Although easiest to see with the mean, the law applies to many sample statistics: proportions, variances, correlations, and more.
-
-Jacob Bernoulli first formalized the law of large numbers in 1713. Averaging over more observations does reduce what he called the "danger of wandering from one's goal."
 
 In practice, any single sample statistic will differ somewhat from the population parameter. Even the sample of 10,000 in @fig-3coffeeDist has a mean of `r sprintf("%.3f", mean(samp10000$x))` cups, not exactly 2.
 
@@ -776,6 +766,12 @@ SE_{\bar{x}} &= \sigma/\sqrt{n} = 2.87/\sqrt{20} = 2.87/4.47 = 0.64
 
 The standard deviation of the 10,000 sample means in @fig-3unifmany is `r sprintf("%.2f", sd(unif_means))`, matching the formula.
 
+The formula also shows how sample size controls the precision of $\bar{x}$, meaning how little $\bar{x}$ varies from sample to sample. As $n$ increases, the denominator grows and the SE falls. The SE falls with the square root of $n$. Doubling $n$ divides the SE by $\sqrt{2} = 1.41$. Writing $SE_n$ for the standard error with $n$ observations and $SE_{2n}$ for the standard error with twice as many,
+
+$$SE_{2n} = \frac{SE_n}{\sqrt{2}} = \frac{SE_n}{1.41} = 0.71 \times SE_n,$$
+
+a cut of about 30%. Each further increase in sample size gives a smaller gain in precision. In @fig-3samplingmean, going from $n = 2$ to $n = 8$, six more observations, cuts the SE from 0.71 to 0.35. Going from $n = 32$ to $n = 128$, 96 more observations, cuts it from 0.18 to 0.09.
+
 ## The central limit theorem {#sec-3clt}
 
 The **central limit theorem (CLT)** states a third fact about the sampling distribution, and the only one about shape:
@@ -914,15 +910,7 @@ ggplot(all_df, aes(x=sample_means))+
 
 At $n = 10$ the sample means are still a little right-skewed. At $n = 50$ their histogram is close to a bell shape.
 
-Together, these figures show the central limit theorem at work. The sampling distribution of the mean approaches a normal shape whether the population is normal, flat, or skewed. Its center and spread follow the two facts from before, at every sample size: mean $\mu$ and standard error
-
-$$SE_{\bar{x}} = \frac{\sigma}{\sqrt{n}}.$$
-
-This formula shows how sample size controls the precision of $\bar{x}$, meaning how little $\bar{x}$ varies from sample to sample. As $n$ increases, the denominator grows and the SE falls. The SE falls with the square root of $n$. Doubling $n$ divides the SE by $\sqrt{2} = 1.41$. Writing $SE_n$ for the standard error with $n$ observations and $SE_{2n}$ for the standard error with twice as many,
-
-$$SE_{2n} = \frac{SE_n}{\sqrt{2}} = \frac{SE_n}{1.41} = 0.71 \times SE_n,$$
-
-a cut of about 30%. Each further increase in sample size gives a smaller gain in precision. In @fig-3samplingmean, going from $n = 2$ to $n = 8$, six more observations, cuts the SE from 0.71 to 0.35. Going from $n = 32$ to $n = 128$, 96 more observations, cuts it from 0.18 to 0.09.
+Together, these figures show the central limit theorem at work. The sampling distribution of the mean approaches a normal shape whether the population is normal, flat, or skewed. Its center and spread follow the two facts from @sec-3se, at every sample size.
 
 The facts about sample means in this chapter fall into two groups: three facts about the pile of sample means, and the law of large numbers, which is about a single sample.
 
@@ -1117,95 +1105,9 @@ An estimator is **biased** if its expected value systematically differs from the
 
 This is a second meaning of the word. Earlier, a biased *sample* came from a method that reaches the wrong individuals, like surveying adults only inside coffee shops. A biased *estimator* misses the parameter on average even when every sample is perfectly random, because of the formula used to compute it, like the SD that divides by $n$. Both kinds of bias are systematic. They push the result in the same direction on average, which is different from the random scatter of sampling error.
 
-@sec-correlation built the standard deviation dividing by $N$, the number of scores, and noted in passing that R divides by $n-1$ instead. With a sample of size $n$, that uncorrected version is written $s_n$ below. The rest of this section explains why R uses $n-1$.
+@sec-correlation built the standard deviation dividing by $N$, the number of scores, and noted in passing that R divides by $n-1$ instead. With a sample of size $n$, that uncorrected version is written $s_n$ below. The next part explains why R uses $n-1$, and a simulation then checks that the correction helps.
 
-### Simulating bias
-
-We can see this by creating a sampling distribution of the standard deviation. Suppose the true population IQ distribution has mean 100 and standard deviation 15. If we draw 20,000 samples of size $n = 2$ and compute the SD of each, dividing by $n$, the histogram of those 20,000 values looks like @fig-3sampdistsd. If the sample SD had no bias, the average of the 20,000 sample SDs would be close to 15.
-
-```{r}
-#| label: fig-3sampdistsd
-#| fig-cap: "Sampling distribution of the uncorrected sample SD (divide by n) for 20,000 samples of n = 2. The true population SD is 15 (orange dashed line). The average sample SD is about 8.5 (blue line)."
-#| fig-alt: "Histogram of 20,000 simulated sample standard deviations, each computed from a sample of size 2 drawn from a population with true standard deviation 15. An orange dashed vertical line marks that true value of 15, labeled Population SD. A solid blue vertical line, labeled with the average of about 8.5, is well to the left of it. The bulk of the histogram is to the left of the orange line, with a long right tail, showing that most samples of size 2 underestimate the true standard deviation."
-
-sd_biased <- function(x) sqrt(mean((x - mean(x))^2))
-
-pop_mean <- 100
-pop_sd <- 15
-
-sds_n2 <- replicate(20000, sd_biased(rnorm(2, pop_mean, pop_sd)))
-
-ggplot(data.frame(s = sds_n2), aes(x = s)) +
-  geom_histogram(binwidth = 2, boundary = 0) +
-  geom_vline(xintercept = pop_sd, linetype = "dashed", colour = "orange", linewidth = 0.8) +
-  annotate("text", x = pop_sd, y = Inf, label = "Population SD", hjust = -0.05, vjust = 1.5, colour = "darkorange3") +
-  geom_vline(xintercept = mean(sds_n2), colour = "#10377f", linewidth = 0.8) +
-  annotate("text", x = mean(sds_n2), y = Inf, label = paste0("average = ", sprintf("%.1f", mean(sds_n2))),
-           hjust = 1.05, vjust = 1.5, colour = "#10377f") +
-  xlim(0, 60) +
-  xlab("Sample standard deviation (n = 2)") +
-  ylab("Count")
-```
-
-Even though the true $\sigma$ is 15, the average sample SD is only about 8.5. The sampling distribution of the sample mean, by contrast, is centered on $\mu$.
-
-Repeating the simulation at each sample size up to 10 compares the two estimators:
-
-- @fig-3estimatorbiasA shows that the sample mean stays centered on $\mu$ (unbiased).
-
-- @fig-3estimatorbiasB shows that the sample SD underestimates $\sigma$ when $n$ is small, though the bias shrinks as $n$ grows.
-
-```{r}
-#| label: fig-3estimatorbiasA
-#| fig-cap: "The sample mean is an unbiased estimator of the population mean."
-#| fig-alt: "Scatter plot of average sample mean against sample size, from 1 to 10, connected by a blue line with blue points. The points hover close to 100 at every sample size, showing no systematic drift as sample size increases."
-
-ns <- 1:10
-avg_mean <- sapply(ns, function(n) mean(replicate(5000, mean(rnorm(n, pop_mean, pop_sd)))))
-avg_sd   <- sapply(ns, function(n) mean(replicate(5000, sd_biased(rnorm(n, pop_mean, pop_sd)))))
-df_bias <- data.frame(n = ns, avg_mean = avg_mean, avg_sd = avg_sd)
-
-ggplot(df_bias, aes(x = n, y = avg_mean)) +
-  geom_line(color = "#10377f") +
-  geom_point(color = "#10377f", size = 2) +
-  scale_x_continuous(breaks = 1:10) +
-  ylim(96, 104) +
-  xlab("Sample size") +
-  ylab("Average sample mean")
-```
-
-@fig-3estimatorbiasB shows the sample standard deviation as a function of sample size. Each point is the average of 5,000 sample SDs, all from samples of the size on the x-axis. The dark blue line divides by $n$, as in @sec-2sd. The light blue line divides by $n - 1$, the correction explained in the next section. Unlike the mean, the uncorrected sample standard deviation does not center on the population value. Small samples especially understate variability. The dark blue line averages about 8.5 at $n = 2$ and is still about 1 below 15 at $n = 10$.
-
-```{r}
-#| label: fig-3estimatorbiasB
-#| fig-cap: "The sample standard deviation is a biased estimator of the population standard deviation. Each point is the average of 5,000 sample SDs at that sample size, computed by dividing by n (dark blue) or by n - 1 (light blue). The orange dashed line marks the population SD, 15."
-#| fig-alt: "Line plot of the average of 5,000 sample standard deviations against sample size, from 2 to 10, with two series and an orange dashed horizontal reference line at the true population SD of 15. The dark blue series, dividing by n, starts near 8.5 at sample size 2 and climbs toward 15 but is still about 1 below it at sample size 10. The light blue series, dividing by n minus 1, starts near 12 at sample size 2 and is close to 15 by sample size 10. Both series are below the reference line at every sample size, and the gap is largest at the smallest sample sizes."
-
-ns_b <- 2:10
-avg_sd_n  <- sapply(ns_b, function(n) mean(replicate(5000, sd_biased(rnorm(n, pop_mean, pop_sd)))))
-avg_sd_n1 <- sapply(ns_b, function(n) mean(replicate(5000, sd(rnorm(n, pop_mean, pop_sd)))))
-df_bias_b <- data.frame(
-  n = rep(ns_b, 2),
-  avg = c(avg_sd_n, avg_sd_n1),
-  version = factor(rep(c("divide by n", "divide by n - 1"), each = length(ns_b)),
-                   levels = c("divide by n", "divide by n - 1"))
-)
-
-ggplot(df_bias_b, aes(x = n, y = avg, colour = version)) +
-  geom_hline(yintercept = pop_sd, linetype = "dashed", colour = "orange", linewidth = 0.8) +
-  annotate("text", x = 2, y = pop_sd, label = "sigma == 15", parse = TRUE,
-           hjust = 0, vjust = -0.5, colour = "darkorange3") +
-  geom_line(linewidth = 0.8) +
-  geom_point(size = 2) +
-  scale_colour_manual(values = c("#10377f", "#008cff"), name = NULL) +
-  scale_x_continuous(breaks = 2:10) +
-  ylim(0, 17) +
-  xlab("Sample size") +
-  ylab("Average of 5,000 sample SDs") +
-  theme(legend.position = "bottom")
-```
-
-### Why variance needs a small correction
+### Why variance needs a correction
 
 **Sample values are closer to their own mean than to $\mu$.** Picture a tiny sample of $n=3$ values. The sample mean $\bar{x}$ might be close to the true population mean $\mu$, or it might be far from it, and we don't know in advance which. But $\bar{x}$ is always computed from those three sample points, so it is always at the center of *those specific* points. As a result, distances from the sample points to $\bar{x}$ tend to be a little shorter, on average, than distances from those same points to the true $\mu$ would be.
 
@@ -1275,9 +1177,95 @@ $$s_{n-1}^2 = \frac{1}{n-1}\sum_{i=1}^n (x_i - \bar{x})^2.$$
 
 This $s_{n-1}^2$ is an unbiased estimator of $\sigma^2$, so its average across many samples equals the true population variance. Take the square root of either formula to get back to an SD. Because the square root of an average is not the same as the average of the square roots, even the corrected $s_{n-1}$ is still slightly biased for $\sigma$, and the bias is largest in very small samples. With $\sigma = 15$, the corrected SD averages about 12.0 at $n = 2$ and 13.3 at $n = 3$, but about 14.6 at $n = 10$ and 14.9 at $n = 30$. Once $n$ is 10 or more the leftover bias is small, so the square root of the unbiased variance works well as the sample SD.
 
-**A note on notation.** The subscripts on $s_n^2$ and $s_{n-1}^2$ exist only so we can contrast the two formulas here. Everywhere else in this book, and in most other writing you will encounter, plain $s^2$ means the corrected version that divides by $n-1$, and plain $s$ is its square root, the sample standard deviation. That is also what R's `sd()` and `var()` return. When you see $s$ in the $t$-test formulas in @sec-ttests and after, it is this quantity.
+**A note on notation.** The subscripts on $s_n^2$ and $s_{n-1}^2$ exist only so we can contrast the two formulas here. Everywhere else in this book, and in most other writing you will encounter, plain $s^2$ means the corrected version that divides by $n-1$, and plain $s$ is its square root, the sample standard deviation. That is also what R's `sd()` and `var()` return. Other software can differ. Excel's `STDEV.S` divides by $n-1$, but its `STDEV.P` divides by $n$, and so does NumPy's `np.std()` by default. Before you compute a standard error or a confidence interval from an SD, check which divisor the software used, especially when $n$ is small. When you see $s$ in the $t$-test formulas in @sec-ttests and after, it is this quantity.
 
-One sample shows why the distances run short. Bias is about the average over many samples, and a single sample's SD can come out above $\sigma$ or below it. @fig-3sdbias-simulation checks the average by drawing 8,000 samples at each of two sample sizes, $n = 3$ and $n = 30$, from the IQ population used above ($\mu = 100$, $\sigma = 15$). For each sample it computes the SD both ways, dividing by $n$ and by $n - 1$. Each panel is a histogram of 8,000 sample SDs.
+### Simulating bias
+
+The sample 3, 4, 8 shows why the distances run short. Bias is about the average over many samples, and a single sample's SD can come out above $\sigma$ or below it. To check the average, we create a sampling distribution of the standard deviation. Suppose the true population IQ distribution has mean 100 and standard deviation 15. If we draw 20,000 samples of size $n = 2$ and compute the SD of each, dividing by $n$, the histogram of those 20,000 values looks like @fig-3sampdistsd. If the sample SD had no bias, the average of the 20,000 sample SDs would be close to 15.
+
+```{r}
+#| label: fig-3sampdistsd
+#| fig-cap: "Sampling distribution of the uncorrected sample SD (divide by n) for 20,000 samples of n = 2. The true population SD is 15 (orange dashed line). The average sample SD is about 8.5 (blue line)."
+#| fig-alt: "Histogram of 20,000 simulated sample standard deviations, each computed from a sample of size 2 drawn from a population with true standard deviation 15. An orange dashed vertical line marks that true value of 15, labeled Population SD. A solid blue vertical line, labeled with the average of about 8.5, is well to the left of it. The bulk of the histogram is to the left of the orange line, with a long right tail, showing that most samples of size 2 underestimate the true standard deviation."
+
+sd_biased <- function(x) sqrt(mean((x - mean(x))^2))
+
+pop_mean <- 100
+pop_sd <- 15
+
+sds_n2 <- replicate(20000, sd_biased(rnorm(2, pop_mean, pop_sd)))
+
+ggplot(data.frame(s = sds_n2), aes(x = s)) +
+  geom_histogram(binwidth = 2, boundary = 0) +
+  geom_vline(xintercept = pop_sd, linetype = "dashed", colour = "orange", linewidth = 0.8) +
+  annotate("text", x = pop_sd, y = Inf, label = "Population SD", hjust = -0.05, vjust = 1.5, colour = "darkorange3") +
+  geom_vline(xintercept = mean(sds_n2), colour = "#10377f", linewidth = 0.8) +
+  annotate("text", x = mean(sds_n2), y = Inf, label = paste0("average = ", sprintf("%.1f", mean(sds_n2))),
+           hjust = 1.05, vjust = 1.5, colour = "#10377f") +
+  xlim(0, 60) +
+  xlab("Sample standard deviation (n = 2)") +
+  ylab("Count")
+```
+
+Even though the true $\sigma$ is 15, the average sample SD is only about 8.5. The sampling distribution of the sample mean, by contrast, is centered on $\mu$.
+
+Repeating the simulation at each sample size up to 10 compares the two estimators:
+
+- @fig-3estimatorbiasA shows that the sample mean stays centered on $\mu$ (unbiased).
+
+- @fig-3estimatorbiasB shows that the sample SD underestimates $\sigma$ when $n$ is small, though the bias shrinks as $n$ grows.
+
+```{r}
+#| label: fig-3estimatorbiasA
+#| fig-cap: "The sample mean is an unbiased estimator of the population mean."
+#| fig-alt: "Scatter plot of average sample mean against sample size, from 1 to 10, connected by a blue line with blue points. The points hover close to 100 at every sample size, showing no systematic drift as sample size increases."
+
+ns <- 1:10
+avg_mean <- sapply(ns, function(n) mean(replicate(5000, mean(rnorm(n, pop_mean, pop_sd)))))
+avg_sd   <- sapply(ns, function(n) mean(replicate(5000, sd_biased(rnorm(n, pop_mean, pop_sd)))))
+df_bias <- data.frame(n = ns, avg_mean = avg_mean, avg_sd = avg_sd)
+
+ggplot(df_bias, aes(x = n, y = avg_mean)) +
+  geom_line(color = "#10377f") +
+  geom_point(color = "#10377f", size = 2) +
+  scale_x_continuous(breaks = 1:10) +
+  ylim(96, 104) +
+  xlab("Sample size") +
+  ylab("Average sample mean")
+```
+
+@fig-3estimatorbiasB shows the sample standard deviation as a function of sample size. Each point is the average of 5,000 sample SDs, all from samples of the size on the x-axis. The dark blue line divides by $n$, as in @sec-2sd. The light blue line divides by $n - 1$, the corrected version from the previous section. Unlike the mean, the uncorrected sample standard deviation does not center on the population value. Small samples especially understate variability. The dark blue line averages about 8.5 at $n = 2$ and is still about 1 below 15 at $n = 10$.
+
+```{r}
+#| label: fig-3estimatorbiasB
+#| fig-cap: "The sample standard deviation is a biased estimator of the population standard deviation. Each point is the average of 5,000 sample SDs at that sample size, computed by dividing by n (dark blue) or by n - 1 (light blue). The orange dashed line marks the population SD, 15."
+#| fig-alt: "Line plot of the average of 5,000 sample standard deviations against sample size, from 2 to 10, with two series and an orange dashed horizontal reference line at the true population SD of 15. The dark blue series, dividing by n, starts near 8.5 at sample size 2 and climbs toward 15 but is still about 1 below it at sample size 10. The light blue series, dividing by n minus 1, starts near 12 at sample size 2 and is close to 15 by sample size 10. Both series are below the reference line at every sample size, and the gap is largest at the smallest sample sizes."
+
+ns_b <- 2:10
+avg_sd_n  <- sapply(ns_b, function(n) mean(replicate(5000, sd_biased(rnorm(n, pop_mean, pop_sd)))))
+avg_sd_n1 <- sapply(ns_b, function(n) mean(replicate(5000, sd(rnorm(n, pop_mean, pop_sd)))))
+df_bias_b <- data.frame(
+  n = rep(ns_b, 2),
+  avg = c(avg_sd_n, avg_sd_n1),
+  version = factor(rep(c("divide by n", "divide by n - 1"), each = length(ns_b)),
+                   levels = c("divide by n", "divide by n - 1"))
+)
+
+ggplot(df_bias_b, aes(x = n, y = avg, colour = version)) +
+  geom_hline(yintercept = pop_sd, linetype = "dashed", colour = "orange", linewidth = 0.8) +
+  annotate("text", x = 2, y = pop_sd, label = "sigma == 15", parse = TRUE,
+           hjust = 0, vjust = -0.5, colour = "darkorange3") +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2) +
+  scale_colour_manual(values = c("#10377f", "#008cff"), name = NULL) +
+  scale_x_continuous(breaks = 2:10) +
+  ylim(0, 17) +
+  xlab("Sample size") +
+  ylab("Average of 5,000 sample SDs") +
+  theme(legend.position = "bottom")
+```
+
+@fig-3sdbias-simulation shows the spread of the sample SDs as well as their average. It draws 8,000 samples at each of two sample sizes, $n = 3$ and $n = 30$, from the same IQ population ($\mu = 100$, $\sigma = 15$). For each sample it computes the SD both ways, dividing by $n$ and by $n - 1$. Each panel is a histogram of 8,000 sample SDs.
 
 ```{r}
 #| label: fig-3sdbias-simulation
@@ -1354,14 +1342,9 @@ The orange dashed line marks the true $\sigma = 15$, and the blue solid line mar
 
 First, compare the top row (divide by $n$) to the bottom row (divide by $n-1$). The blue line is closer to the orange line in the bottom row, so the correction helps. Second, compare the columns. At $n = 30$ the bias is much smaller than at $n = 3$, in both rows. Dividing by $n$, the average sample SD is `r sprintf("%.1f", avg_lines$avg[avg_lines$stat == "divide by n" & avg_lines$n == "n = 3"])` at $n = 3$ and `r sprintf("%.1f", avg_lines$avg[avg_lines$stat == "divide by n" & avg_lines$n == "n = 30"])` at $n = 30$. The $n-1$ correction matters most for small samples and becomes negligible as sample size grows. Third, compare the widths. The columns share one x-axis, and the $n = 30$ histograms are much narrower than the $n = 3$ histograms, so at $n = 30$ a typical sample SD is much closer to $\sigma$.
 
+The narrowing is the law of large numbers applied to $s$. As $n$ grows, a single sample's $s$ settles near $\sigma$, the same way $\bar{x}$ settles near $\mu$. The shrinking gap between the blue and orange lines is a different fact, that the bias of $s$ gets smaller as $n$ grows.
+
 On an exam, if you are asked for the sample standard deviation, use the $n-1$ version unless told otherwise. R's `sd()` already does this.
-
-::: {.callout-note title="Note: The law of large numbers and the CLT for the sample SD"}
-Two ideas from earlier in this chapter also apply to the sample SD:
-
-- **Law of large numbers.** As $n$ grows, a single sample's $s$ settles near $\sigma$, the same way $\bar{x}$ settles near $\mu$. In @fig-3sdbias-simulation, the narrower histograms at $n = 30$ show this. The shrinking gap between the blue and orange lines is a different fact, that the bias of $s$ gets smaller as $n$ grows.
-- **Central limit theorem.** The CLT as this chapter states it is about the sampling distribution of the *mean*. With large samples the sample SD also becomes close to normal, but at $n = 3$ the histograms of sample SDs are right-skewed, so we cannot assume sample SDs are normal.
-:::
 
 To summarize:
 
@@ -1395,7 +1378,7 @@ so the 95% confidence interval is
 
 $$CI_{95} = \bar{x} \pm 1.96\,\frac{\sigma}{\sqrt{n}}$$
 
-For a level other than 95%, replace 1.96 with the corresponding normal quantile. For 70%, 15% is left in each tail, so the cutoff is the 85th percentile of the standard normal, `qnorm(0.85)` = 1.04.
+For a level other than 95%, replace 1.96 with the corresponding normal quantile. For 90%, 5% is left in each tail, so the cutoff is the 95th percentile of the standard normal, `qnorm(0.95)` = 1.64.
 
 The $\pm$ form is how you compute the interval, not how you report it. Report the interval by its two bounds, in square brackets. For example, a sample mean of 50 with a standard error of 2 gives $50 \pm 1.96(2) = 50 \pm 3.92$, reported as 95% CI [46.1, 53.9].
 
@@ -1459,6 +1442,8 @@ $$\begin{aligned}
 n = 25: \quad SE &= 15/\sqrt{25} = 3, \quad \bar{x} \pm 1.96 \times 3 = \bar{x} \pm 5.88 \\[1.2ex]
 n = 100: \quad SE &= 15/\sqrt{100} = 1.5, \quad \bar{x} \pm 1.96 \times 1.5 = \bar{x} \pm 2.94
 \end{aligned}$$
+
+Four times as many observations make the interval half as wide, because the standard error falls with the square root of $n$. Halving the width again would take 400 observations. Precision gets expensive, so it helps to decide how narrow an interval you need before you collect the data.
 
 A wide interval means the estimate is imprecise, and a narrow one means it is precise.
 
