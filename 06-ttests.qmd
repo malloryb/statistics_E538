@@ -173,6 +173,42 @@ p_lin / p_log
 
 @fig-6-z-vs-t-linear-log plots the normal curve with the $t$ curves for 2 and 10 degrees of freedom. In the top panel the curves look almost the same. The bottom panel puts the vertical axis on a log scale, which makes the small tail probabilities easier to see, and there the $t$ curve for 2 degrees of freedom sits well above the normal curve in both tails.
 
+```{r}
+#| label: fig-6fattertails
+#| fig-cap: "The share of values beyond $\\pm 1.96$ (shaded) for the normal curve and two $t$ curves. The red lines mark each curve's own two-tailed critical values at $\\alpha = 0.05$. The fatter the tails, the farther out the critical values."
+#| fig-alt: "Three stacked panels on the same axis from -6 to 6, each with the area beyond -1.96 and 1.96 shaded red. Standard normal: 5 percent shaded, critical values at plus and minus 1.96. t with 9 degrees of freedom: 8 percent shaded, critical values at plus and minus 2.26. t with 2 degrees of freedom: 19 percent shaded, critical values far out at plus and minus 4.30. Gray dashed lines mark 1.96 in the two t panels."
+#| fig-height: 6
+#| out-width: "100%"
+
+panels <- c("z (standard normal)", "t (df = 9)", "t (df = 2)")
+tail_dfs <- c(Inf, 9, 2)   # t with infinite df is the standard normal
+xt <- seq(-6, 6, 0.01)
+tails_df <- do.call(rbind, lapply(1:3, function(i)
+  data.frame(x = xt, density = dt(xt, tail_dfs[i]), panel = factor(panels[i], panels))))
+marks <- data.frame(panel = factor(panels, panels), crit = qt(.975, tail_dfs),
+                    share = 2 * pt(-qnorm(.975), tail_dfs))
+marks$height <- dt(marks$crit, tail_dfs)
+
+ggplot(tails_df, aes(x, density)) +
+  geom_area(data = subset(tails_df, x <= -1.96), fill = "red", alpha = .25) +
+  geom_area(data = subset(tails_df, x >= 1.96), fill = "red", alpha = .25) +
+  geom_segment(data = marks[-1, ], aes(x = 1.96, xend = 1.96, y = 0, yend = .3), colour = "grey50", linetype = "dashed") +
+  geom_segment(data = marks[-1, ], aes(x = -1.96, xend = -1.96, y = 0, yend = .3), colour = "grey50", linetype = "dashed") +
+  geom_line(aes(colour = panel), linewidth = 1.1, show.legend = FALSE) +
+  scale_colour_manual(values = setNames(c("#0072B2", "#E69F00", "#009E73"), panels)) +
+  geom_segment(data = marks, aes(x = crit, xend = crit, y = 0, yend = .15), colour = "red", linewidth = .9) +
+  geom_segment(data = marks, aes(x = -crit, xend = -crit, y = 0, yend = .15), colour = "red", linewidth = .9) +
+  geom_text(data = marks, aes(x = crit, y = .18, label = sprintf("+crit = %.2f", crit)), colour = "red", size = 3.8, hjust = 0) +
+  geom_text(data = marks, aes(x = -crit, y = .18, label = sprintf("-crit = -%.2f", crit)), colour = "red", size = 3.8, hjust = 1) +
+  geom_text(data = marks, aes(x = 6, y = .36, label = sprintf("%.0f%% shaded", 100 * share)), size = 4.4, hjust = 1) +
+  facet_wrap(~ panel, ncol = 1) +
+  scale_x_continuous(breaks = seq(-6, 6, 2)) +
+  labs(x = "z or t", y = "Density") +
+  theme_classic(base_size = 12)
+```
+
+@fig-6fattertails shades the values beyond $\pm 1.96$, the critical values for $z$. Under the normal curve, 5% of values fall there. Under a $t$ curve, more do, 8% with 9 degrees of freedom and 19% with 2. A $t$-test that used 1.96 as its cutoff would therefore reject a true $H_0$ too often. The critical values for $t$ are farther out, $\pm 2.26$ and $\pm 4.30$ here, so that only 5% of values fall beyond them.
+
 ::: {.callout-tip title="Tip: When is $z$ appropriate?"}
 If the population SD $\sigma$ is known *and* the sampling distribution of the sample mean is (approximately) normal, use $z$. In practice, $\sigma$ is rarely known, so we use $t$ with $s$ and $df=n-1$ (degrees of freedom, defined in the next section).
 :::
@@ -328,65 +364,11 @@ t.test(sound_db, mu = 50)
 
 The highway noise $t$ of 1.94 can be placed among the $t$ values that chance alone produces. Under $H_0$, sample means far from $\mu_0$ are unlikely, so large values of $|t|$ are rare. The decision rule for a $t$-test follows from this. If the observed $t$ falls beyond the critical values, reject $H_0$.
 
-The **null distribution** of $t$ is the distribution of $t$ values across many samples when $H_0$ is true. For the highway noise example, it is the distribution of $t$ values from many samples of 10 sites if the true mean were exactly the 50 dB guideline. The 1,000 simulated $t$ values in @fig-6t-sim are draws from this distribution at $df = 9$. It is the $t$ version of @sec-inference's chance window and of the sampling distribution of the sample mean under $H_0$. It is a different curve from the null population distribution, which describes individual values. @fig-6tnull shows what that distribution looks like, at $df=9$.
-
-```{r}
-#| label: fig-6tnull
-#| fig-cap: 'The distribution of $t$-values that chance alone produces when the population mean equals $\mu_0$ ($df = 9$).'
-#| fig-alt: "A symmetric t-distribution curve with 9 degrees of freedom, centered at zero with a magenta dashed vertical line marking the center. Labels on the left and right halves each read 50 percent, showing the curve splits evenly into negative and positive t-values."
-
-
-range <- seq(-3, 3, .01)
-null_distribution <- dt(range, 9, log = FALSE)
-plot_df <- data.frame(range, null_distribution)
-
-ggplot(plot_df, aes(x = range, y = null_distribution)) +
-  geom_line(colour = "blue", linetype = "dotdash", linewidth = 1.1) +
-  annotate("segment", x = 0, xend = 0, y = 0, yend = dt(0, 9), colour = "magenta", linetype = "dashed", linewidth = 0.8) +
-  annotate("text", x = c(-.7, .7), y = .1, label = c("50%\n(-)", "50%\n(+)"), size = 4.5, colour = "grey20") +
-  scale_x_continuous(breaks = (seq(-3, 3, .5))) +
-  labs(x = "t", y = "Density")
-
-
-```
+The **null distribution** of $t$ is the distribution of $t$ values across many samples when $H_0$ is true. For the highway noise example, it is the distribution of $t$ values from many samples of 10 sites if the true mean were exactly the 50 dB guideline. The 1,000 simulated $t$ values in @fig-6t-sim are draws from this distribution at $df = 9$. It is the $t$ version of @sec-inference's chance window and of the sampling distribution of the sample mean under $H_0$. It is a different curve from the null population distribution, which describes individual values.
 
 Under $H_0$, $t$ is most likely to be near zero. The distribution is symmetric, so half of all $t$-values are at or above zero and half are at or below.
 
-We can get more precise than a 50/50 split. @fig-6percentregions divides the same distribution into ten regions, each containing 10% of the distribution. Notice the regions get wider out in the tails: since most $t$-values cluster near 0, it takes a wider interval out there to capture the same 10%.
-
-```{r}
-#| label: fig-6percentregions
-#| fig-cap: "Splitting the $t$ distribution up into regions each containing 10% of the $t$-values. The width between the bars narrows as they approach the center of the distribution, where there are more $t$-values."
-#| fig-alt: "The same t-distribution curve with 9 degrees of freedom, divided by nine gray vertical lines into ten regions, each labeled 10 percent. The regions near the two outer edges are noticeably wider than the regions clustered near the center of the curve."
-#| out-width: "100%"
-
-range <- seq(-3, 3, .01)
-null_distribution <- dt(range, 9, log = FALSE)
-plot_df <- data.frame(range, null_distribution)
-
-t_ps <- qt(seq(.1, .9, .1), 9)
-
-# Decile boundaries are guides, not critical values, so grey and stopping at the curve.
-ggplot(plot_df, aes(x = range, y = null_distribution)) +
-  geom_line(colour = "blue", linetype = "dotdash", linewidth = 1.1) +
-  annotate("segment", x = t_ps, xend = t_ps, y = 0, yend = dt(t_ps, 9), colour = "grey40", linewidth = 0.7) +
-  scale_x_continuous(breaks = seq(-3, 3, 1)) +
-  # one label per region, turned sideways so the narrow central regions fit
-  annotate("text", x = c(-1.75, (t_ps[-9] + t_ps[-1]) / 2, 1.75), y = 0.04, angle = 90,
-           label = "10%", size = 3.6, colour = "grey20") +
-  labs(x = "t", y = "Density")
-
-
-```
-
-For example:
-
-1.  $t \leq -1.38$ contains 10% of the $t$ values.
-2.  $-1.38 \leq t \leq -0.88$ contains 10% of the $t$ values.
-3.  $-0.88 \leq t \leq -0.54$ contains 10% of the $t$ values.
-4.  $t \geq 1.38$ contains 10% of the $t$ values.
-
-The highway noise $t$ of 1.94 is beyond 1.38, so it falls in the top 10% of this distribution. Its exact $p$-value comes from software, and the one-tailed section below uses it.
+The highway noise $t$ of 1.94 is in the upper tail of this distribution, short of the critical value of 2.26. Its exact $p$-value comes from software, and the one-tailed section below uses it.
 
 ### Getting $p$-values for $t$
 
@@ -542,33 +524,7 @@ knitr::kable(
 
 The owners need to show the lead level is *below* 200 ppm. A level at or above 200 ppm leads to the same action as no result, because either way the lot isn't cleared for residential use. The team set that direction before sampling, so the test is one-tailed (@sec-5tails).
 
-The section runs the one-sample $t$-test, checks its assumption, runs the Wilcoxon signed-rank test on the same 10 samples, and then compares the two verdicts.
-
-**Step 1: run the one-sample $t$-test.**
-
--   **Null ($H_0$):** mean lead is at or above the screening level, $\mu \geq 200$ ppm.
-
--   **Alternative ($H_a$):** mean lead is below the screening level, $\mu < 200$ ppm.
-
-```{r}
-#| echo: true
-#| eval: false
-t.test(lead, mu = 200, alternative = "less")
-```
-
-```{r}
-lead_t <- t.test(lead, mu = 200, alternative = "less")
-
-knitr::kable(
-  data.frame(Mean = round(mean(lead), 1), t = round(unname(lead_t$statistic), 2),
-             df = unname(lead_t$parameter), p = fmt_p(lead_t$p.value)),
-  caption = "One-sample t-test: lead against the 200 ppm screening level (one-tailed)."
-)
-```
-
-The mean, `r sprintf("%.1f", mean(lead))` ppm, is below 200, but $t(9) = `r sprintf("%.2f", lead_t$statistic)`$ and the one-tailed $p$ is `r sprintf("%.3f", lead_t$p.value)`. The $t$-test can't show that mean lead is below the screening level.
-
-**Step 2: wait, we forgot to check the assumption.** The check belongs before the test, so that the result can't influence which test you choose. The one-sample $t$-test assumes the outcome is roughly normal (@sec-6assumptions). @fig-6lead-hist shows the 10 samples.
+**Step 1: check the assumption.** With one sample and a continuous outcome, the first candidate is the one-sample $t$-test, which assumes the outcome is roughly normal (@sec-6assumptions). Check the assumption before you run any test, so that the result can't influence which test you choose. @fig-6lead-hist shows the 10 samples.
 
 ```{r}
 #| label: fig-6lead-hist
@@ -594,9 +550,9 @@ knitr::kable(
 
 The Shapiro-Wilk test rejects normality ($p `r fmt_p_eq(lead_sw$p.value)`$), and the histogram shows why. One sample, 410 ppm, is far from the other nine. With $n = 10$, the central limit theorem (@sec-3clt) can't be relied on to make the sample mean close to normal.
 
-The 410 sample also explains the large $p$-value. Its distance from the mean counts at full size in $s$. With all 10 samples, $s = `r sprintf("%.1f", sd(lead))`$ ppm. The other nine samples alone have $s = `r sprintf("%.1f", sd(lead[lead != 410]))`$ ppm. A larger $s$ makes the standard error larger, and that pulls $t$ toward 0. The $t$-test's $p$-value can't be trusted for these data, so we turn to the Wilcoxon signed-rank test.
+The $t$-test's $p$-value can't be trusted for these data, so we use the Wilcoxon signed-rank test.
 
-**Step 3: run the Wilcoxon signed-rank test.** The signed-rank test asks about the median instead of the mean.
+**Step 2: run the Wilcoxon signed-rank test.** The signed-rank test asks about the median instead of the mean.
 
 -   **Null ($H_0$):** median lead is at or above the screening level, 200 ppm.
 
@@ -606,7 +562,7 @@ The 410 sample also explains the large $p$-value. Its distance from the mean cou
 
 If the median is really at 200 ppm, a sample's rank (how far it is from 200) has nothing to do with whether it is above or below 200. If the median is below 200, most differences are negative, and $V$ is small.
 
-**Its assumption.** The signed-rank test does not need normality. It assumes the values are symmetric around their median, which is a milder assumption. These data strain it too, because the 410 sample sits far out on one side. We'll run the test anyway, because the 410 sample counts only as the top rank. It would have the same rank at 4,000 ppm. Step 4 comes back to this sample.
+**Its assumption.** The signed-rank test does not need normality. It assumes the values are symmetric around their median, which is a milder assumption. These data strain it too, because the 410 sample sits far out on one side. We'll run the test anyway, because the 410 sample counts only as the top rank. It would have the same rank at 4,000 ppm. Step 3 comes back to this sample.
 
 ```{r}
 lead_diff <- lead - 200
@@ -671,17 +627,21 @@ A $V$ of 10 or less comes from `r sum(lead_null <= 10)` of the 1,024 patterns, s
 
 Nothing in this null distribution assumed a shape for lead in soil. The only inputs were the 10 ranks and the 50/50 sign rule from $H_0$.
 
-**Step 4: compare the verdicts.** On the same 10 samples, the one-sample $t$-test gives $p = `r sprintf("%.3f", lead_t$p.value)`$ and the signed-rank test gives $p = `r sprintf("%.3f", lead_w$p.value)`$. The difference comes from the 410 sample, which counts at full size in the $t$-test and only as rank 10 in the signed-rank test.
+**Step 3: decide what the result does and does not say.** The signed-rank result says the *median* sample is below 200 ppm. It does not say the whole lot is below 200 ppm. One sample is more than twice the screening level, and the test does not change that. Which center matters, the median or the mean, depends on the decision. If the decision depends on average exposure across the lot, the mean is the quantity to test, and a high sample raises the mean.
 
-The two tests also answer different questions. The signed-rank result says the *median* sample is below 200 ppm. It does not say the whole lot is below 200 ppm. One sample is more than twice the screening level, and neither test changes that. Which center matters depends on the decision. If the decision depends on average exposure across the lot, the mean is the quantity to test, and a high sample raises the mean.
-
-A confidence limit shows the problem in ppm. The owners need to show that the mean is below 200, so the useful number is the highest mean that is still consistent with the data. With the one-tailed critical value for $df = 9$, 1.83, that upper limit is
+A confidence limit shows the problem in ppm. The sample mean is `r sprintf("%.1f", mean(lead))` ppm, with $s = `r sprintf("%.1f", sd(lead))`$ ppm. The owners need to show that the mean is below 200, so the useful number is the highest mean that is still consistent with the data. With the one-tailed critical value for $df = 9$, 1.83, that upper limit is
 
 $$\bar{x} + t_{crit} \cdot \frac{s}{\sqrt{n}} = 190.9 + 1.83 \times \frac{80.8}{\sqrt{10}} \approx 238 \text{ ppm}.$$
 
 The upper limit is well above 200 ppm, so these samples do not show that the mean is below the screening level. The calculation relies on the same normality assumption as the $t$-test, so with these data 238 is a rough figure.
 
-A sample like the 410 needs follow-up whatever either test says, for example more samples around where it was collected. Ranking reduced its effect on the test, but the sample is still in the data. Dropping it because it looks like an outlier would hide the one result on the lot that most needs a second look.
+A sample like the 410 needs follow-up whatever the test says, for example more samples around where it was collected. Ranking reduced its effect on the test, but the sample is still in the data. Dropping it because it looks like an outlier would hide the one result on the lot that most needs a second look.
+
+```{r}
+lead_t <- t.test(lead, mu = 200, alternative = "less")
+```
+
+**If we had skipped the check.** If we had incorrectly run the one-sample $t$-test on these data, it would have given $t(9) = `r sprintf("%.2f", lead_t$statistic)`$ and a one-tailed $p$ of `r sprintf("%.3f", lead_t$p.value)`. The 410 sample counts at full size in both the mean and $s$. With all 10 samples, $s = `r sprintf("%.1f", sd(lead))`$ ppm, and the other nine alone have $s = `r sprintf("%.1f", sd(lead[lead != 410]))`$ ppm. A larger $s$ makes the standard error larger, and that pulls $t$ toward 0.
 
 @tbl-6card-signedrank summarizes the Wilcoxon signed-rank test.
 
@@ -868,5 +828,5 @@ With $df = 3$, the critical value at $\alpha = 0.05$ is 7.81 (the same one marke
 -   **Report the effect in its units, with its CI.** The highway mean was 11 dB above the guideline, 95% CI for the mean [48.18, 73.82] dB. The result was not significant, and an interval that wide leaves the question open. "Not significant" does not show that the area meets the guideline.
 -   **The tail choice changes $p$ for the same data.** For the highway noise example, $t(9) = 1.94$ gives a one-tailed $p$ of 0.042 and a two-tailed $p$ of 0.084. Decide which you need before seeing the result, using the rule from Sections [-@sec-4whichtail] and [-@sec-5tails].
 -   **Every curve is a shortcut.** The $t$ and chi-square curves approximate null distributions we could build by simulation, and each is accurate only under its conditions. For $t$ that is normality, and for chi-square it is large enough expected counts. A rank-based test skips the curve and lists every arrangement of the ranks instead.
--   **A skewed outcome can change the verdict.** When the outcome is too skewed to trust $t$, the Wilcoxon signed-rank test ranks each value's distance from the reference value. In the lead example, the $t$-test gave $p = 0.365$ and the signed-rank test gave $p = 0.042$, because the 410 ppm sample counted at full size in $t$ and only as the top rank in the signed-rank test. That sample still needed follow-up.
+-   **Check the assumption first, then choose the test.** When the outcome is too skewed to trust $t$, the Wilcoxon signed-rank test ranks each value's distance from the reference value. In the lead example, the histogram showed one sample at 410 ppm, far from the other nine, so we ran the signed-rank test, which gave $p = 0.042$. The 410 sample counted only as the top rank. It still needed follow-up.
 -   **Goodness of fit compares counts with a stated pattern.** The chi-square goodness-of-fit test takes one categorical variable and asks whether its observed counts match the counts the pattern predicts.
