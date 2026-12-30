@@ -860,6 +860,20 @@ Test outcomes are binary: we either reject $H_0$ or fail to reject $H_0$. Failin
 
 Report the exact $p$ and the confidence interval. For the PM2.5 example, that is $p = `r sprintf("%.3f", p_pm)`$ and 95% CI [`r sprintf("%.2f", ci_pm[1])`, `r sprintf("%.2f", ci_pm[2])`] µg/m³. @sec-errors-power adds effect size to this list.
 
+**The interval says how far above the target the mean could be.** The whole interval is above 12, so the county's mean could be as little as `r sprintf("%.2f", ci_pm[1] - mu0_pm)` µg/m³ over the target or as much as `r sprintf("%.2f", ci_pm[2] - mu0_pm)` µg/m³ over it. A county might respond very differently to those two amounts. The test's decision, reject, is the same either way, so report the interval and read both ends of it.
+
+```{r}
+#| include: false
+# the same PM2.5 mean from 9 days instead of 36
+n9_pm  <- 9
+se9_pm <- sigma_pm / sqrt(n9_pm)
+z9_pm  <- (xbar_pm - mu0_pm) / se9_pm
+p9_pm  <- 2 * pnorm(-abs(z9_pm))
+ci9_pm <- xbar_pm + c(-1, 1) * crit_pm * se9_pm
+```
+
+**Failing to reject does not show that the county meets its target.** Suppose the county had measured only 9 days and gotten the same mean, 14.1 µg/m³. Assume daily readings are close to normal, so the $z$ test still works with so few days. The standard error is now $6/\sqrt{9} = `r sprintf("%.1f", se9_pm)`$, so $z = `r sprintf("%.2f", z9_pm)`$, $p = `r sprintf("%.2f", p9_pm)`$, and the 95% CI is [`r sprintf("%.2f", ci9_pm[1])`, `r sprintf("%.2f", ci9_pm[2])`] µg/m³. We fail to reject $H_0$. The interval crosses the target, like the one for the second river in @sec-3ci. The sample mean is still `r sprintf("%.1f", xbar_pm - mu0_pm)` µg/m³ over the target, and a true mean of 18 is as consistent with these data as a true mean of 10.2. The only thing that changed is the number of days, so "we failed to reject" cannot be reported as "the county meets its target."
+
 The two figures below use invented samples, one far from $\mu_0$ and one close to it, to show each outcome of a two-tailed test.
 
 1.  **Reject the null hypothesis (two-tailed test).** The sample mean falls beyond the critical values, in the rejection region. The confidence interval also excludes the null mean. In @fig-4key.reject_2_two_tailed, $\bar{x}$ is 3.75 standard errors from $\mu_0$ ($z = -3.75$), well past the critical values of $\pm 1.96$, and the two-tailed $p$-value is below 0.001, far below $\alpha = 0.05$. All three routes say reject.
