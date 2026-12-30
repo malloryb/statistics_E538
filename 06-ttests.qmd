@@ -320,6 +320,8 @@ t.test(sound_db, mu = 50)
 
 **Interpretation.** The mean (`r round(x,0)` dB) is above the 50 dB guideline, but the difference is not statistically significant at $\alpha=0.05$.
 
+"Not significant" does not mean the area meets the guideline. The estimated exceedance is `r round(x,0) - 50` dB, and the confidence interval says the true mean could be as low as about `r round(ci_lo)` dB, just under the guideline, or as high as about `r round(ci_hi)` dB, well over it. Ten sites with this much variation cannot tell those possibilities apart, so the question stays open until more sites are measured.
+
 **Assumptions check.** The 10 sound levels spread evenly around the mean of 61 dB with no outliers, so approximate normality is reasonable. @sec-6assumptions covers how to check this.
 
 ### Interpreting $t$
@@ -388,7 +390,7 @@ The highway noise $t$ of 1.94 is beyond 1.38, so it falls in the top 10% of this
 
 ### Getting $p$-values for $t$
 
-Older textbooks printed $p$-values for $t$ in a table at the back of the book. Today R, Excel, and [online calculators](http://www.socscistatistics.com/pvalues/tdistribution.aspx) give them directly. You'll practice this in lab, both with software and by simulation.
+Older textbooks printed $p$-values for $t$ in a table at the back of the book. Today software gives them directly. In R, the function is `pt()`. For the highway noise example, `pt(1.94, df = 9, lower.tail = FALSE)` returns 0.042, the area above $t = 1.94$. For a two-tailed test, double it. You'll practice this in lab, both with software and by simulation.
 
 Software needs two things from you to compute a $p$-value: the degrees of freedom, which you already have, and whether the test is one-tailed or two-tailed, which comes next.
 
@@ -457,7 +459,7 @@ The two-tailed $p$ is exactly double, because a two-tailed test counts the match
 
 Every test in this book has assumptions. Assumptions are conditions that need to be roughly true for the math behind the test to be trustworthy. There are two different kinds of assumptions.
 
-**The universal assumption.** Every test in this book, including the nonparametric tests in @sec-6nonparametric, makes two universal assumptions. First, the observations are independent, so knowing one observation's value tells you nothing about another's (the definition in @sec-3independence, applied to data). In a paired design, the pairs are the observations. Second, the data come from a sound study design, meaning a fair sample that does not systematically favor certain values. Because it applies everywhere, we won't list it test by test from here on. When an exam or homework question asks you to "list the assumptions of this test," it means the test-specific assumptions below.
+**The universal assumptions.** Every test in this book, including the nonparametric tests in @sec-6nonparametric, makes two universal assumptions. First, the observations are independent, so knowing one observation's value tells you nothing about another's (the definition in @sec-3independence, applied to data). In a paired design, the pairs are the observations. Second, the data come from a sound study design, meaning a fair sample that does not systematically favor certain values. Because they apply everywhere, we won't list them test by test from here on. When an exam or homework question asks you to "list the assumptions of this test," it means the test-specific assumptions below.
 
 **Test-specific assumptions.** These come from how a particular test's math works, and they differ test to test. For the one-sample and paired $t$-tests, the specific assumption is approximate normality of the outcome itself (one-sample) or of the difference scores (paired). The $t$ distribution we've been using to get $p$-values is *derived* assuming the population is normal, which makes the sample mean normally distributed too. When the population is far from normal, the $p$-value may not be the true probability of a result this extreme under $H_0$.
 
@@ -490,12 +492,20 @@ Every test in this book has assumptions. Assumptions are conditions that need to
 : Summary of the one-sample $t$-test. {#tbl-6card-onesample tbl-colwidths="[20,80]"}
 
 ::: {.callout-important title="Results reporting: one-sample t-test"}
-A one-sample write-up gives the effect and its direction in plain language, the test statistic with its df, $p$, and the 95% CI for the effect. It can also add Cohen's $d$.
+A one-sample write-up gives the effect and its direction in plain language, the test statistic with its df, $p$, and the 95% CI for the effect. It can also add Cohen's $d$, which for one sample is $(\bar{x} - \mu_0)/s$. For the highway noise example, Cohen's $d = 11/17.92 = `r sprintf("%.2f", (x - 50)/s)`$.
 
 One-sample, where the effect is the sample mean against the reference value:
 
-> Mean sound level near the highway was `r sprintf("%.1f", tt$estimate)` dB, which did not differ significantly from the 50 dB guideline, $t(9) = `r sprintf("%.2f", tt$statistic)`$, $p `r fmt_p_eq(tt$p.value)`$, 95% CI [`r sprintf("%.2f", tt$conf.int[1])`, `r sprintf("%.2f", tt$conf.int[2])`] dB.
+> Mean sound level near the highway was `r sprintf("%.1f", tt$estimate)` dB, `r sprintf("%.1f", x - 50)` dB above the 50 dB guideline. The difference was not statistically significant, $t(9) = `r sprintf("%.2f", tt$statistic)`$, $p `r fmt_p_eq(tt$p.value)`$, 95% CI for the mean [`r sprintf("%.2f", tt$conf.int[1])`, `r sprintf("%.2f", tt$conf.int[2])`] dB, Cohen's $d = `r sprintf("%.2f", (x - 50)/s)`$.
 :::
+
+**Reading someone else's one-sample result.** Suppose a monitoring report on a site with 6 wells says the following. The numbers are invented.
+
+> Mean nitrate was 8.6 mg/L. It did not differ significantly from the 10 mg/L limit, $t(5) = -1.43$, $p = 0.212$, 95% CI [6.08, 11.12] mg/L. The site is therefore in compliance.
+
+Before you read on, decide what this result does and does not show.
+
+The sample mean is below the limit, but the interval runs past 10 to 11.12 mg/L, so a true mean over the limit is also consistent with these six wells. The test failed to reject $H_0: \mu = 10$, and failing to reject does not show which side of the limit the true mean is on. The report can say that the estimate is below the limit and that six wells are too few to settle whether the site complies.
 
 ## Parametric vs. nonparametric tests {#sec-6nonparametric}
 
@@ -503,7 +513,7 @@ The one-sample $t$-test needs a continuous outcome that is roughly normal. This 
 
 Every test needs a known null distribution for its test statistic (@sec-inference), because that is the shape we compare our result against to get a $p$-value. A **parametric** test is one whose null distribution we can know only by assuming something specific about the shape of the population the data came from. Every test so far in this book has been parametric.
 
-For the $t$-test, that assumption is normality. The $t$-distribution isn't the shape of the raw data. It's the shape the $t$-statistic takes across repeated samples, and we can only derive it because we assumed the population itself was normal, or relied on the central limit theorem (@sec-3clt) for a large enough sample.
+For the $t$-test, that assumption is normality. As with every null distribution in this book, the $t$ distribution does not describe the shape of the raw data. It describes the values the $t$ statistic takes across repeated samples when $H_0$ is true. We can derive it only because we assumed the population itself was normal, or relied on the central limit theorem (@sec-3clt) for a large enough sample.
 
 When the distributional assumptions are met, parametric tests generally have the most power (@sec-errors-power) of any test available. However, when distributional assumptions are not met, a parametric test's $p$-value can be too small or too large, and without simulation it is hard to tell which. The worse the departure from the assumed distribution, the larger the possible error.
 
@@ -519,7 +529,7 @@ We'll state the assumptions explicitly for each test as we go through them.
 
 ## The Wilcoxon signed-rank test for one sample {#sec-6signedrank}
 
-A former industrial lot has been remediated, and the owners want to show that lead in its soil is now below 200 ppm, the residential screening level for lead in soil set by the US Environmental Protection Agency (EPA) [CITE]. A field team collects 10 composite soil samples spread across the lot. The data in this example are invented.
+A former industrial lot has been remediated, and the owners want to show that lead in its soil is now below 200 ppm, the residential screening level for lead in soil set by the US Environmental Protection Agency (EPA) [@EPA2025lead]. A field team collects 10 composite soil samples spread across the lot. The data in this example are invented.
 
 ```{r}
 lead <- c(163, 118, 186, 410, 151, 194, 142, 178, 197, 170)
@@ -657,13 +667,19 @@ ggplot(tibble(V = lead_null, region = lead_null <= lead_crit), aes(x = V, fill =
   labs(x = "V (sum of positive ranks)", y = "Number of sign patterns (out of 1,024)")
 ```
 
-A $V$ of 10 or less comes from `r sum(lead_null <= 10)` of the 1,024 patterns, so the exact one-tailed $p$ is `r sum(lead_null <= 10)`/1,024 = `r sprintf("%.3f", p_exact_lead)`, the value R reported. The critical value is `r lead_crit`, so the observed $V$ is in the rejection region, and the test rejects $H_0$. The median lead level is significantly below 200 ppm.
+A $V$ of 10 or less comes from `r sum(lead_null <= 10)` of the 1,024 patterns, so the exact one-tailed $p$ is `r sum(lead_null <= 10)`/1,024 = `r sprintf("%.3f", p_exact_lead)`, the value R reported. The critical value is `r lead_crit`, so the observed $V$ is in the rejection region, and the test rejects $H_0$. The sample median is `r median(lead)` ppm, `r 200 - median(lead)` ppm under the screening level, and the test supports a median lead level below 200 ppm.
 
 Nothing in this null distribution assumed a shape for lead in soil. The only inputs were the 10 ranks and the 50/50 sign rule from $H_0$.
 
 **Step 4: compare the verdicts.** On the same 10 samples, the one-sample $t$-test gives $p = `r sprintf("%.3f", lead_t$p.value)`$ and the signed-rank test gives $p = `r sprintf("%.3f", lead_w$p.value)`$. The difference comes from the 410 sample, which counts at full size in the $t$-test and only as rank 10 in the signed-rank test.
 
 The two tests also answer different questions. The signed-rank result says the *median* sample is below 200 ppm. It does not say the whole lot is below 200 ppm. One sample is more than twice the screening level, and neither test changes that. Which center matters depends on the decision. If the decision depends on average exposure across the lot, the mean is the quantity to test, and a high sample raises the mean.
+
+A confidence limit shows the problem in ppm. The owners need to show that the mean is below 200, so the useful number is the highest mean that is still consistent with the data. With the one-tailed critical value for $df = 9$, 1.83, that upper limit is
+
+$$\bar{x} + t_{crit} \cdot \frac{s}{\sqrt{n}} = 190.9 + 1.83 \times \frac{80.8}{\sqrt{10}} \approx 238 \text{ ppm}.$$
+
+The upper limit is well above 200 ppm, so these samples do not show that the mean is below the screening level. The calculation relies on the same normality assumption as the $t$-test, so with these data 238 is a rough figure.
 
 A sample like the 410 needs follow-up whatever either test says, for example more samples around where it was collected. Ranking reduced its effect on the test, but the sample is still in the data. Dropping it because it looks like an outlier would hide the one result on the lot that most needs a second look.
 
@@ -704,23 +720,7 @@ Every test so far in this chapter needs an outcome you can at least put in order
 
 The $z$ and $t$ curves are shortcuts. Each one approximates a null distribution we could also build by simulation, and each is accurate only under its conditions, such as normality for $t$. When that condition failed in @sec-6signedrank, the signed-rank test skipped the curve and listed every possible arrangement of the ranks instead. The chi-square curve is another shortcut, this one for a statistic built from counts.
 
-The **chi-square distribution** is the family of curves that the $\chi^2$ statistic approximately follows when $H_0$ is true and the expected counts (the counts $H_0$ predicts for each category, defined below) are large enough. The test compares its statistic with this distribution. The symbol $\chi^2$ is used for both the statistic and the distribution, the way $t$ is. Because $\chi^2$ adds up squared gaps between observed and expected counts, it can never be negative, and a mismatch in either direction makes it bigger. A $\chi^2$ near 0 means the counts match the expectation closely, so only the upper tail counts against $H_0$. Like $t$, the chi-square distribution has one curve for each number of degrees of freedom (@fig-6chisq-shapes). With few degrees of freedom it is sharply right-skewed, and as $df$ grows it shifts right and becomes more symmetric.
-
-```{r}
-#| label: fig-6chisq-shapes
-#| fig-cap: "Chi-square distributions with 2, 4 and 8 degrees of freedom. Chi-square is never negative and is right-skewed. As df increases, the distribution shifts right and becomes more symmetric."
-#| fig-alt: "Three overlaid density curves for chi-square distributions with 2, 4 and 8 degrees of freedom, each a different color. The curve with 2 degrees of freedom starts highest, at 0.5, and falls steadily to the right. The curves with 4 and 8 degrees of freedom start at zero, rise to a peak, and trail off to the right in a long tail. As degrees of freedom increase, the peak shifts right, flattens, and the curve becomes more symmetric."
-
-x_shapes <- seq(0.01, 20, length.out = 500)
-chisq_shapes <- expand.grid(x = x_shapes, df = c(2, 4, 8))
-chisq_shapes$density <- dchisq(chisq_shapes$x, chisq_shapes$df)
-chisq_shapes$df <- factor(chisq_shapes$df, labels = paste0("df = ", c(2, 4, 8)))
-
-ggplot(chisq_shapes, aes(x, density, color = df)) +
-  geom_line(linewidth = 1) +
-  scale_colour_manual(values = c("#008cff", "#10377f", "#9a7b00")) +
-  labs(x = expression(chi^2), y = "Density", color = NULL)
-```
+The **chi-square distribution** is the family of curves that the $\chi^2$ statistic approximately follows when $H_0$ is true and the expected counts (the counts $H_0$ predicts for each category, defined below) are large enough. The test compares its statistic with this distribution. The symbol $\chi^2$ is used for both the statistic and the distribution, the way $t$ is. Because $\chi^2$ adds up squared gaps between observed and expected counts, it can never be negative, and a mismatch in either direction makes it bigger. A $\chi^2$ near 0 means the counts match the expectation closely, so only the upper tail counts against $H_0$. Like $t$, the chi-square distribution has one curve for each number of degrees of freedom.
 
 @fig-6chisq-crit shows what the rejection region looks like in practice, using the goodness-of-fit example we'll run below, which has $df = 3$. The critical value at $\alpha = 0.05$ is `r round(qchisq(.95, 3), 2)`. When $H_0$ is true, a statistic falls beyond that point (the shaded region) 5% of the time.
 
@@ -804,7 +804,7 @@ knitr::kable(
 
 **Assumption.** The goodness-of-fit test makes no assumption about the shape of your data, since categories aren't numbers. It does require expected counts of about 5 or more in each category [@Cochran1954; @Larntz1978]. The 5 is a conventional rule of thumb, not a value computed from these data or compared to a critical value. The rule tells you whether the chi-square curve is a trustworthy approximation. Check it before you run the test.
 
-The **expected count** for a category is the total count times the probability $H_0$ gives that category. This is the expected-value idea from @sec-probability applied to counts. Here, the expected count per zone is $200 \times 0.25 = 50$, comfortably above the minimum of 5. When expected counts are too small, a different method (like Fisher's exact test) is more appropriate.
+The **expected count** for a category is the total count times the probability $H_0$ gives that category. This is the expected-value idea from @sec-probability applied to counts. Here, the expected count per zone is $200 \times 0.25 = 50$, comfortably above the minimum of 5. When expected counts are too small, combine similar categories, or have R build the null distribution by simulation instead of using the chi-square curve, with `chisq.test(..., simulate.p.value = TRUE)`.
 
 **$\chi^2$ adds one term per category.** For each category, subtract the expected count from the observed count, square the difference, and divide by the expected count. Then add these terms across categories: $\chi^2 = \sum \frac{(O-E)^2}{E}$.
 
@@ -829,7 +829,7 @@ $$df = k - 1 = 4 - 1 = 3.$$
 
 With $df = 3$, the critical value at $\alpha = 0.05$ is 7.81 (the same one marked in @fig-6chisq-crit). Our 5.40 falls well short of it.
 
-**Interpretation.** $\chi^2(3) = 5.40$, $p = 0.145$, so the result is not significant. This year's zone counts are consistent with the historical 25%-each pattern.
+**Interpretation.** $\chi^2(3) = 5.40$, $p = 0.145$, so the result is not significant. Zone A came in 12 fish below its expected 50, and Zone B came in 11 above. Differences that large are not unusual when 200 fish are sampled from an even distribution. The survey does not rule out the historical pattern, which is weaker than showing that the pattern still holds.
 
 @tbl-6card-gof summarizes the chi-square goodness-of-fit test.
 
@@ -865,6 +865,7 @@ With $df = 3$, the critical value at $\alpha = 0.05$ is 7.81 (the same one marke
 -   **Why $t$ and not $z$.** When the population SD $\sigma$ is unknown, we estimate it with $s$, which adds uncertainty. The $t$ distribution accounts for that with heavier tails than the normal, and it approaches the normal as degrees of freedom grow.
 -   **Assumptions come in two kinds.** *Independence and a sound study design* apply to every test in this book and are assumed from here on. The *test-specific* assumption of the one-sample $t$-test is approximate normality of the outcome.
 -   **How worried to be depends on $n$.** Thanks to the central limit theorem, a $t$-test's $p$-values stay close to correct with non-normal data once samples are reasonably large. $t$-tests are least trustworthy when samples are small *and* skewed, which describes a lot of environmental field data. Plot your data first, and treat a Shapiro-Wilk result as evidence rather than permission to proceed, since it has the least power with small samples, when a violation matters most.
+-   **Report the effect in its units, with its CI.** The highway mean was 11 dB above the guideline, 95% CI for the mean [48.18, 73.82] dB. The result was not significant, and an interval that wide leaves the question open. "Not significant" does not show that the area meets the guideline.
 -   **The tail choice changes $p$ for the same data.** For the highway noise example, $t(9) = 1.94$ gives a one-tailed $p$ of 0.042 and a two-tailed $p$ of 0.084. Decide which you need before seeing the result, using the rule from Sections [-@sec-4whichtail] and [-@sec-5tails].
 -   **Every curve is a shortcut.** The $t$ and chi-square curves approximate null distributions we could build by simulation, and each is accurate only under its conditions. For $t$ that is normality, and for chi-square it is large enough expected counts. A rank-based test skips the curve and lists every arrangement of the ranks instead.
 -   **A skewed outcome can change the verdict.** When the outcome is too skewed to trust $t$, the Wilcoxon signed-rank test ranks each value's distance from the reference value. In the lead example, the $t$-test gave $p = 0.365$ and the signed-rank test gave $p = 0.042$, because the 410 ppm sample counted at full size in $t$ and only as the top rank in the signed-rank test. That sample still needed follow-up.
