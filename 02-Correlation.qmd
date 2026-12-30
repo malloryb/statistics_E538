@@ -175,51 +175,7 @@ The mean is the balancing point of the data. The values below it are, in total, 
 
 The deviations always sum to zero because of how the mean is built. Adding up the deviations gives the sum of the scores minus $N$ copies of the mean, and $N$ copies of the mean add up to the sum of the scores: $\sum(x_i - \bar{x}) = \sum x_i - N\bar{x} = 0$. For the table above, $25 - 5 \times 5 = 0$.
 
-@fig-2number-line plots the same five values, $X = (1,2,6,7,9)$, on a number line.
-
-```{r}
-#| label: fig-2number-line
-#| fig-cap: "Values on a number line."
-#| fig-width: 7
-#| fig-height: 1.3
-#| fig-alt: "Horizontal number line with dots at 1, 2, 6, 7, and 9, each labeled above."
-
-library(tidyverse)
-
-values <- c(1, 2, 6, 7, 9)
-rng <- range(values)
-pad <- diff(rng) * 0.12
-xmin <- rng[1] - pad
-xmax <- rng[2] + pad
-
-tibble(values = values) %>%
-  ggplot(aes(x = values, y = 0)) +
-  # the number line (horizontal at y = 0)
-  geom_segment(aes(x = xmin, xend = xmax, y = 0, yend = 0),
-               linewidth = 1, color = "grey65") +
-  # small end caps (optional)
-  geom_point(data = tibble(xs = c(xmin, xmax), ys = 0),
-             aes(x = xs, y = ys),
-             shape = 22, size = 5, fill = "black", color = "grey50") +
-  # points (the values)
-  geom_point(size = 3, color = "#008cff") +
-  # labels above each dot
-  geom_text(aes(y = 0.02, label = values),
-            vjust = 0, size = 6, color = "grey20") +
-  # tidy canvas
-  scale_y_continuous(NULL, breaks = NULL, limits = c(-0.15, 0.25)) +
-  coord_cartesian(xlim = c(xmin, xmax), expand = FALSE) +
-  labs(x = NULL, y = NULL) +
-  theme_classic(base_size = 12) +
-  theme(
-    axis.text = element_blank(),
-    axis.ticks = element_blank(),
-    axis.line  = element_blank(),
-    plot.margin = margin(0, 0, 0, 0)
-  )
-```
-
-Now imagine the number line as a teeter-totter. In @fig-2mean-balance-panels, the board balances only when the fulcrum is at 5, the mean.
+Picture the five scores sitting on a teeter-totter. In @fig-2mean-balance-panels, the board balances only when the fulcrum is at 5, the mean.
 
 ```{r}
 #| label: fig-2mean-balance-panels
@@ -288,8 +244,6 @@ bottom <- (plot_spacer() | p_mean | plot_spacer()) +
 top / middle/ bottom
 ```
 
-The mean is the only value for which the sum of deviations equals zero. Write $a$ for any candidate balancing point. The sum of deviations from $a$ is $\sum(x_i - a) = \sum x_i - Na$. That sum is zero only when $Na = \sum x_i$, so $a = \sum x_i / N$, which is the mean.
-
 Because the deviations always cancel, their sum cannot summarize variation, so we need a way around the cancellation.
 
 **The squared deviations.**
@@ -318,7 +272,7 @@ The first score of 1 is 4 below the mean, so its deviation is $-4$ and its squar
 
 $$SS = \sum_{i=1}^{N}(x_{i}-\bar{x})^2$$
 
-You will meet this quantity again in Chapters [-@sec-anova] and [-@sec-regression], and it is always this sum of squared deviations.
+You will meet this quantity again in Chapters [-@sec-regression] and [-@sec-anova], and it is always this sum of squared deviations.
 
 **Finally, the variance.**
 
@@ -373,80 +327,9 @@ Covariance underlies correlation, regression, and many other statistical tools. 
 Picture two people walking side by side. If they step forward and back in step, their movements have positive covariance. If one steps forward whenever the other steps back, their movements have negative covariance. If their steps have no pattern, their covariance is near zero.
 :::
 
-### Turning the numbers into a measure of covariance
-
-Covariance multiplies deviations from the mean, but the idea is easier to see with raw scores first. This subsection multiplies the raw chocolate and happiness scores of the first 10 subjects, and the next subsection replaces them with deviations.
-
-```{r}
-#| label: tbl-2chocProducts
-#| tbl-cap: "Chocolate, happiness, and their product for the first 10 subjects, with the column sums and means in the last two rows."
-
-the_df_temp <- data.frame(subject,chocolate,happiness,Chocolate_X_Happiness=chocolate*happiness)
-
-the_df_short <- the_df_temp[1:10,]
-
-the_df_short <- the_df_short %>%
-  rbind(c("Sums",colSums(the_df_short[1:10,2:4]))) %>%
-  rbind(c("Means",colMeans(the_df_short[1:10,2:4])))
-knitr::kable(the_df_short)
-
-```
-
-We've added a new column called `Chocolate_X_Happiness`, which is each person's chocolate score multiplied by their happiness score.
-
--   Small × small → small product
--   Large × large → large product
--   Small × large → product in between
-
-Now extend this idea from pairs to the whole dataset. If chocolate and happiness rise together (both above average at the same time), the summed products will be large. If one tends to rise while the other falls, the summed products will be smaller.
-
-To see just how large or small those summed products can get, set chocolate and happiness aside for a moment and look at two idealized cases, using plain numbers instead of a real scenario. The first table pairs two variables, $X$ and $Y$, so every value lines up with its match: 1 with 1, 2 with 2, and so on. The second table uses a different pair, $A$ and $B$, with the same ten numbers paired in the opposite order: 1 with 10, 2 with 9, and so on.
-
-::: columns
-::: {.column width="50%"}
-```{r}
-library(kableExtra)
-df_xy <- data.frame(
-  X = 1:10,
-  Y = 1:10,
-  XY = (1:10) * (1:10)
-)
-df_xy <- rbind(df_xy, Sums = colSums(df_xy))
-knitr::kable(df_xy, caption="Aligned: sum = 385.",   table.attr = 'style="margin-right:14px"') %>%
-    kable_styling(full_width = FALSE, position = "left", bootstrap_options = "bordered")
-  
-```
-:::
-
-::: {.column width="50%"}
-```{r}
-df_ab <- data.frame(
-  A = 1:10,
-  B = 10:1,
-  AB = (1:10) * (10:1)
-)
-df_ab <- rbind(df_ab, Sums = colSums(df_ab))
-knitr::kable(df_ab,caption = "Reversed: sum = 220.", table.attr = 'style="margin-left:14px"') %>%
-  kable_styling(full_width = FALSE, position = "left", bootstrap_options = "bordered")
-```
-:::
-:::
-
-For the perfectly aligned $X$ and $Y$, the products add up to 385. Pairing the largest values with each other gives the largest products, so no other pairing of these numbers gives a larger sum.
-
-For the perfectly reversed $A$ and $B$, the products add up to 220. Pairing the largest values with the smallest gives the smallest sum, so no other pairing of these numbers gives less.
-
-The sum of the products tells us about the direction of the relationship:
-
--   Close to 385 → strong positive relationship.
--   Close to 220 → strong negative relationship.
--   Near the middle → little or no relationship.
-
-Products of paired values show whether two variables move in the same direction or in opposite directions, and covariance is built from them.
-
 ### Covariance, the measure
 
-Instead of multiplying raw values of $X$ and $Y$, we multiply their *deviations from the mean*. The raw sum of products only made sense next to the 220 and 385 for those particular numbers. Once we subtract each mean, a pair that is above both means or below both means gives a positive product, and a mixed pair gives a negative one. For unrelated variables, the positive and negative products roughly cancel, so their average is near 0, whatever the scales.
+For each pair of scores, we multiply the *deviation from the mean* of $X$ by the deviation from the mean of $Y$. A pair that is above both means or below both means gives a positive product, and a mixed pair gives a negative one. For unrelated variables, the positive and negative products roughly cancel, so their average is near 0, whatever the scales.
 
 $\text{cov}(X,Y) = \frac{\sum_{i=1}^{N}(x_{i}-\bar{x})(y_{i}-\bar{y})}{N}$
 
@@ -563,7 +446,7 @@ That is a positive correlation, a little more than halfway from 0 to 1. For all 
 : The same three steps build the standard deviation from one variable and Pearson's $r$ from two. {#tbl-2sum-chain}
 
 ::: {.callout-note title="Note: The formulas for $r$ are equivalent"}
-You'll see several algebraically equivalent formulas for Pearson's $r$, some easier for hand calculation, others more compact. They all produce the same result. In practice, you'll compute $r$ with software, so this chapter focuses on what $r$ means and how to interpret it. Working through one example by hand shows where $r$ comes from, which is why lecture walks through a full hand calculation before you run it in R during lab.
+You'll see several algebraically equivalent formulas for Pearson's $r$, some easier for hand calculation, others more compact. They all produce the same result. In practice, you'll compute $r$ with software, so this chapter focuses on what $r$ means and how to interpret it. Working through one example by hand shows where $r$ comes from.
 :::
 
 ## A first look at regression
@@ -688,6 +571,8 @@ ggplot(plot_df,aes(x=x,y=y))+
 
 ```
 
+The slope and $r$ answer different questions. Pearson's $r$ says how closely the points follow a line, and it has no units. The slope says how much $Y$ changes for each one-unit change in $X$, in the units of the measurements, so it is the number a decision would use. We built the chocolate data so that each unit of chocolate adds 0.6 units of happiness on average, and the line fitted to the 100 people has a slope of `r sprintf('%.2f', coef(lm(happiness ~ chocolate))[2])`. That slope happens to be close to $r$ = `r sprintf('%.2f', cor(chocolate, happiness))` in these data, but the two are different quantities. If happiness were scored from 0 to 10 instead of 0 to 100, the slope would be one-tenth as large and $r$ would not change.
+
 ## Ways a correlation can mislead
 
 A common warning is that correlation does not imply causation. Interpreting correlations requires care, because the same number can arise from very different situations. This section covers random chance and sample size, nonlinear patterns, data whose shape a summary hides (Anscombe's quartet), the direction of a causal link, and confounding variables.
@@ -761,6 +646,7 @@ for(sim in 1:1000){
 }
 sim_df <- data.frame(sims=1:1000,simulated_correlations)
 n_beyond_half <- sum(abs(simulated_correlations) > 0.5)
+n_beyond_r10 <- sum(abs(simulated_correlations) >= r_10)
 
 ggplot(sim_df, aes(x = simulated_correlations)) +
   geom_histogram(breaks = seq(-1, 1, .1)) +
@@ -773,6 +659,8 @@ Each of the 1,000 values in @fig-2histrandcor is the $r$ from one run of the lot
 The **chance window** is the distribution of results that chance alone produces when a study with no real effect is repeated many times. @fig-2histrandcor is the chance window for the lottery game. When we compute a correlation in real data, we compare it with this window to judge whether chance alone could plausibly have produced it.
 
 For example, with 10 pairs of values, if you observed $r=0.1$, the histogram shows that such values are common in random data, so chance could easily explain it. An observed $r=0.5$ is less common but still possible by chance. An observed $r=0.95$, however, falls outside what chance typically produces, suggesting that something more systematic than chance produced the relationship.
+
+The $r$ of `r sprintf('%.2f', r_10)` we computed by hand for the chocolate data also came from 10 people. In @fig-2histrandcor, `r n_beyond_r10` of the 1,000 runs gave an $r$ at least that far from 0. Chance does not produce an $r$ that large often, but it does happen, so ten people alone are weak evidence of a relationship. All 100 people gave a similar value, $r$ = `r sprintf('%.2f', cor(chocolate, happiness))`, and the next section shows why the larger sample makes chance a much weaker explanation.
 
 ### Sample size and stability
 
@@ -834,6 +722,10 @@ knitr::kable(data.frame(format(size_summary$sample_size, big.mark = ","),
 
 Each histogram contains 1,000 values of $r$, one per run of the game at that sample size, and @tbl-2corrandN summarizes each one. With $n = 10$, the correlations spread across nearly the whole range from $-1$ to $1$, and `r pct(size_row(10)$share_half)` of the runs gave $r$ above 0.5 or below $-0.5$. With $n = 50$ or $n = 100$, the spread narrows, but `r pct(size_row(50)$share_02)` and `r pct(size_row(100)$share_02)` of the runs still gave $r$ at or beyond $\pm 0.2$. With $n = 1{,}000$, the largest $\lvert r \rvert$ in 1,000 runs was `r sprintf("%.2f", size_row(1000)$max_r)`. Larger samples shrink the range of correlations that chance alone produces, so a large $r$ from a large sample is much harder to attribute to chance.
 
+A correlation can be outside the chance window and still be weak. Suppose a monitoring dataset with 1,000 observations gives $r = 0.15$. That value is beyond anything chance produced in our 1,000 runs at that sample size, but the points would still scatter widely around the line. Whether a correlation is larger than chance would produce and whether it is large enough to act on are two separate questions.
+
+**Reading someone else's result.** Suppose a report finds $r = 0.5$ between road density and amphibian decline at 10 ponds. In @tbl-2corrandN, `r pct(size_row(10)$share_half)` of the runs with $n = 10$ gave an $r$ beyond $\pm 0.5$ with no relationship built in, so chance is a plausible explanation for the report's result. The result does not show that roads have no effect, either, because 10 ponds are too few to tell. If the same $r = 0.5$ came from 100 ponds, chance would be a poor explanation, since the largest $\lvert r \rvert$ in 1,000 runs at that size was `r sprintf("%.2f", size_row(100)$max_r)`. Even then, the correlation would not show that roads cause the decline, because ponds near more roads can differ in other ways, such as having less forest around them.
+
 ::: {.callout-tip title="Tip: Plan a larger n for a modest r"}
 Bigger $n$ narrows the chance window. If you expect a modest linear effect (e.g., \|$r$\| ≈ 0.2--0.3), plan for larger samples so random swings are less likely to mimic or mask the effect.
 :::
@@ -858,6 +750,8 @@ knitr::include_graphics(path="imgs/gifs/corRealgif-1.gif")
 :::
 
 With $n=10$, the regression line jumps around and occasionally even points downward, despite the underlying positive relationship. As the sample size grows, the line becomes more stable and consistently reflects the true positive slope. Sampling variability, the chance differences from one sample to the next (@sec-probability), still moves the line from frame to frame, but with larger samples the true correlation of `r true_r` is much easier to detect.
+
+Samples of 10 also miss in the other direction, giving an $r$ well above the true value. If only the striking results get reported, small studies will make the relationship look stronger than it is.
 
 Because we usually only have one sample, we can never know for certain whether our sample's line is close to the true slope or is like one of the $n = 10$ frames where the line points downward. The best protection is to collect more data.
 
@@ -1024,13 +918,15 @@ ggplot() +
   theme_void()
 ```
 
+The chocolate survey has the same weakness. We asked the first 100 people we met how much chocolate they had, and we did not set the amount ourselves. People with higher incomes might have more chocolate and also be happier for other reasons. We know that chocolate raises happiness in these data only because we invented the numbers that way. In a real survey, the same $r$ could come from income.
+
 There are three ways to deal with a confounder you have measured, set out in @tbl-2confound-remedies. **Comparing within subgroups**, also called **stratifying**, splits the data into groups that share the same, or a similar, value of the confounder and checks whether the relationship still holds inside each one. If the relationship between shoe size and reading disappears within each age group, age was producing it. **Matching** applies the same idea to a comparison between two groups, pairing each unit in one group with a unit in the other that has a similar value of the confounder.
 
 | Strategy | What it means | In the school example |
 |--------|------------------------------|----------------------|
 | Control for it statistically | Include the confounder in the model as an extra variable, called a covariate, so its effect is separated from the relationship you care about. @sec-ancova does this with ANCOVA. | Include age in the model, so shoe size is compared with reading ability among children of the same age. |
 | Compare within subgroups (stratify) | Check the relationship separately within each group of similar confounder values. | Compare shoe size and reading ability only among children of the same age. |
-| Match | Pair units across the two groups by their value of the confounder. | Pair each reading-app user with a non-user of the same age. |
+| Match | Pair units across the two groups by their value of the confounder. | Pair each child with big feet with a child of the same age who has smaller feet, and compare how well the two read. |
 
 : Three ways to deal with a measured confounder. {#tbl-2confound-remedies}
 
@@ -1045,7 +941,7 @@ There are three ways to deal with a confounder you have measured, set out in @tb
 
 : Two reasons a correlation does not show causation. {#tbl-2direction-confound}
 
-An experiment settles both problems at once. When you set $X$ yourself, $X$ came first, which settles directionality. Random assignment to groups balances every third variable, measured or not, which settles confounding.
+An experiment addresses both problems at once. When you set $X$ yourself, $X$ came first, which settles directionality. Random assignment to groups balances third variables on average, whether or not anyone measured them, which addresses confounding. In any one experiment, chance can still leave the groups somewhat unbalanced, and the tests in later chapters account for chance differences between groups.
 
 ## Chapter Summary
 
@@ -1058,6 +954,6 @@ An experiment settles both problems at once. When you set $X$ yourself, $X$ came
 -   **Pearson's $r$ is covariance rescaled.** Covariance measures whether deviations from each mean tend to align. Pearson's $r$ rescales covariance by the standard deviations so the result is unitless and bounded (\[-1, 1\]).
 -   **Interpreting $r$.** The sign of $r$ gives the direction, and its magnitude gives the strength of a *linear* relationship.
 -   **Regression link.** The best-fit line summarizes the average relationship. Residuals are the vertical gaps between data and the line. The line is chosen to minimize the sum of squared residuals.
--   **Chance alone can manufacture a correlation.** Small samples can produce large \|$r$\| by accident, and larger samples shrink the "chance window" toward 0. A large $r$ from a large sample is much harder to attribute to chance.
+-   **Chance alone can manufacture a correlation.** Small samples can produce large \|$r$\| by accident, and larger samples shrink the "chance window" toward 0. A large $r$ from a large sample is much harder to attribute to chance. A weak $r$ from a very large sample can also fall outside the chance window, so check its size as well.
 -   **Nonlinearity hides real effects.** Curved relationships (e.g., too little or too much water harming plant growth) can yield $r$ ≈ 0 even when the underlying effect is strong.
--   **Confounding.** A third variable can create or inflate a correlation (e.g., sunlight affecting both watering patterns and plant growth, or age affecting both shoe size and reading). An experiment, which sets $X$ and assigns units at random, settles both confounding and causal direction.
+-   **Confounding.** A third variable can create or inflate a correlation (e.g., sunlight affecting both watering patterns and plant growth, or age affecting both shoe size and reading). An experiment sets $X$, which settles causal direction, and assigns units at random, which balances third variables on average.
