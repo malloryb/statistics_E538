@@ -234,7 +234,6 @@ For ANCOVA, you need:
 
 ### Separate lines and parallel lines
 
-::: {.fa26-skip}
 Before reading coefficients off an ANCOVA table, it helps to see how one equation can represent two groups at once.
 
 An **indicator variable** is a variable that equals 1 for observations in one group and 0 for all other observations. Categorical predictors get into a linear model as indicator variables (you'll also see them called dummy variables). For a factor with $k$ groups you include $k-1$ indicators. The group left out needs no indicator of its own, because an observation with 0 on every indicator must belong to it. That group is the **reference group**, and every coefficient involving the factor is interpreted relative to it. With two groups, one indicator does the whole job:
@@ -264,13 +263,11 @@ y &= (2x + 3) + (1x - 7) \\
 so the slope is 3 and the intercept is $-4$.
 
 Turning on the indicator adds +1 to the slope and −7 to the intercept. The one equation gives two different lines, and the value of the indicator decides which one applies.
-:::
 
 A linear model can give each group its own line. A group term lets the groups' intercepts differ, and a covariate × group interaction term lets their slopes differ. ANCOVA tests, in order, whether the slopes differ between groups (the interaction term) and, if they don't, whether the groups differ at the same covariate value (the group term).
 
 In @sec-factorial-anova, an interaction meant that the effect of one factor depended on the level of the other. Here the interaction means that the effect of $x$, its slope, depends on the group.
 
-::: {.fa26-skip}
 **Naming the pieces.** Written in the general form, the same equation gives each coefficient a name and a meaning:
 
 $$y = \underbrace{\beta_0}_{\text{reference intercept}} + \underbrace{\beta_1 x}_{\text{reference slope}} + \underbrace{\beta_2 G}_{\text{intercept shift}} + \underbrace{\beta_3 x G}_{\text{slope shift}} + \varepsilon$$
@@ -278,13 +275,10 @@ $$y = \underbrace{\beta_0}_{\text{reference intercept}} + \underbrace{\beta_1 x}
 -   $\beta_0$ and $\beta_1$ describe the line for the reference group ($G=0$).
 -   $\beta_2$ is how much the intercept moves for the other group.
 -   $\beta_3$ is how much the slope changes for the other group. This is the interaction term.
-:::
 
 The **parallel-lines model** keeps the group term but leaves out the interaction, so the intercept can shift between groups but the slope cannot, and the two lines are parallel. When the slope difference is not significant, we use this simpler model instead of keeping the interaction term.
 
-::: {.fa26-skip}
 **How R names the four coefficients.** These are the four coefficients R reports for this model, and each one can be checked against a graph of the two group lines. For `lm(y ~ x * Group)`, where `Group` has levels A (the reference) and B, R names the rows `(Intercept)` for $\beta_0$, `x` for $\beta_1$, `GroupB` for $\beta_2$, and `x:GroupB` for $\beta_3$. The worked example below follows the same pattern: `(Intercept)`, `AirPollution`, `AreaTypeUrban`, and `AirPollution:AreaTypeUrban`.
-:::
 
 ### The steps of an ANCOVA
 
@@ -652,7 +646,6 @@ summary(ancova_lm)
 
 **What the other two rows are.** The table still has rows for `AirPollution` and `AreaType`, both with $p < 0.001$, so it is tempting to read them, but they don't answer this chapter's question. R builds these rows in sequence, which means each row tests its term after the terms listed above it have been fitted. `AirPollution` tests one average slope for all 200 sites, ignoring area type, and `AreaType` tests a group difference after that single slope is fitted. Once the interaction says the slopes differ, neither row describes the data. There is no single slope, and the group difference depends on where along the pollution gradient you look.
 
-::: {.fa26-skip}
 **Reading the coefficients.**
 
 The `lm()` fit from Step 0 also shows the regression coefficients directly, so we can see how each term contributes to predicting bird density.
@@ -677,7 +670,6 @@ These coefficients give the *direction* and *magnitude* of each effect:
 -   **`AirPollution`.** Slope of the relationship between pollution and bird density in rural sites. This is not the same quantity as the `AirPollution` row of the ANOVA table above, which was one average slope for both groups.
 -   **`AreaTypeUrban`.** Difference in intercept between urban and rural areas, which compares the groups at air pollution = 0. No site had pollution below 5 µg/m³, so this coefficient describes the lines outside the data and is not interpreted. @tbl-11gap gives the gap where the data are.
 -   **`AirPollution:AreaTypeUrban`.** Difference in slope between urban and rural areas (the interaction).
-:::
 
 **Visualize the interaction.**
 
@@ -747,9 +739,7 @@ knitr::kable(slopes_tbl)
 
 Both slopes are significant. Bird density falls with pollution at rural sites and falls about twice as steeply at urban sites. These are the same two slopes the ANCOVA model fit, because a model with an interaction fits each group its own line. Only the tests are new, and their standard errors differ slightly because each regression estimates its own error variance.
 
-::: {.fa26-skip}
 In the coefficient table, the rural slope is the `AirPollution` coefficient, $`r sprintf('%.3f', coef(ancova_lm)[2])`$, and the urban slope is $`r sprintf('%.3f', coef(ancova_lm)[2])` + (`r sprintf('%.3f', coef(ancova_lm)[4])`) \approx `r sprintf('%.3f', coef(ancova_lm)[2] + coef(ancova_lm)[4])`$.
-:::
 
 The points scatter around each line. The model's $R^2$ is `r sprintf("%.2f", summary(ancova_lm)$r.squared)`, so air pollution, area type, and their interaction explain about `r round(100*summary(ancova_lm)$r.squared)`% of the variation in bird density. The remaining `r 100 - round(100*summary(ancova_lm)$r.squared)`% is the random scatter built into these invented data. In field data, that remainder would include other factors, measurement noise, and natural variability. An $R^2$ of `r sprintf("%.2f", summary(ancova_lm)$r.squared)` is large partly because the data were invented to illustrate the method.
 
