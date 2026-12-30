@@ -266,7 +266,7 @@ The interval also contains $\beta_1 = -0.28$, the true slope we built into the d
 
 ## Partitioning variation: regression as ANOVA {#sec-8partition}
 
-Besides testing the slope, we want to know how much of the variation in DO the line explains. We answer that the same way as one-way ANOVA in @sec-anova, by splitting the total variation into a piece the model explains and a piece it leaves over.
+Besides testing the slope, we want to know how much of the variation in DO the line explains. To find out, we split the total variation into a piece the model explains and a piece it leaves over.
 
 @fig-8regpartition shows the three pieces for the stream data. Each site's distance from mean DO (gray, left panel) splits into two pieces, the distance from the mean to the line (middle), which the line explains, and the distance from the line to the point (right), the residual.
 
@@ -311,11 +311,11 @@ ggplot(part_df, aes(stream_temp)) +
   theme(strip.text = element_text(size = 9))
 ```
 
-$SS_\text{Total}$ is the sum of the squared distances from each point to mean DO. $SS_\text{Regression}$ is the sum of the squared distances from the line to mean DO. $SS_\text{Residual}$ is the sum of the squared residuals, the distances from each point to the line. For each site, the middle and right distances, taken with their signs, add up to the left one. After squaring each segment and summing over all 30 sites, the totals add up too, as they did in @sec-9byhand:
+$SS_\text{Total}$ is the sum of the squared distances from each point to mean DO, the same kind of sum of squares as in @tbl-2squaredDeviations. $SS_\text{Regression}$ is the sum of the squared distances from the line to mean DO. $SS_\text{Residual}$ is the sum of the squared residuals, the distances from each point to the line. For each site, the middle and right distances, taken with their signs, add up to the left one. After squaring each segment and summing over all 30 sites, the totals add up too:
 
 $$SS_\text{Total} = SS_\text{Regression} + SS_\text{Residual}, \qquad `r sprintf("%.2f", ss_total)` = `r sprintf("%.2f", ss_reg)` + `r sprintf("%.2f", ss_res)`$$
 
-The pieces line up with @sec-anova's. $SS_\text{Regression}$ is the variation the predictor explains, the role $SS_\text{Between}$ played for group means. $SS_\text{Residual}$ is what's left over around the line, the role $SS_\text{Within}$ played around each group's mean. Treating every temperature value as its own group means that the line supplies a predicted mean at each value of $x$, in place of one mean per group.
+Treating every temperature value as its own group means that the line supplies a predicted mean at each value of $x$. @sec-anova splits variation the same way for a predictor that is a set of groups, with one mean per group in place of the line.
 
 Suppose you had to predict DO at each site without knowing its temperature. The best single guess is mean DO, and the squared errors of that guess add up to $SS_\text{Total}$. Now use the line, which does know the temperature. Its squared errors add up to $SS_\text{Residual}$, which is smaller. The part of $SS_\text{Total}$ that the line removed is $SS_\text{Regression}$.
 
@@ -323,9 +323,21 @@ Suppose you had to predict DO at each site without knowing its temperature. The 
 
 $$R^2 = \frac{SS_\text{Regression}}{SS_\text{Total}} = \frac{`r sprintf("%.2f", ss_reg)`}{`r sprintf("%.2f", ss_total)`} = `r sprintf("%.2f", ss_reg / ss_total)`$$
 
-An $R^2$ of 0 means the line predicts no better than the mean does, and an $R^2$ of 1 means every point is on the line. $R^2$ is the same quantity as $\eta^2$ from @sec-9etasq. For simple regression with one predictor, $R^2$ is also Pearson's $r$ from @sec-2pearson, squared: $(`r sprintf("%.3f", cor(stream_df$stream_temp, stream_df$DO))`)^2 = `r sprintf("%.3f", cor(stream_df$stream_temp, stream_df$DO)^2)`$.
+An $R^2$ of 0 means the line predicts no better than the mean does, and an $R^2$ of 1 means every point is on the line. For simple regression with one predictor, $R^2$ is also Pearson's $r$ from @sec-2pearson, squared: $(`r sprintf("%.3f", cor(stream_df$stream_temp, stream_df$DO))`)^2 = `r sprintf("%.3f", cor(stream_df$stream_temp, stream_df$DO)^2)`$.
 
-**The regression ANOVA table.** Dividing each sum of squares by its degrees of freedom gives mean squares, and their ratio is $F$, exactly as in @tbl-9anovaformulas. The regression row uses 1 degree of freedom, one for the slope. The residual row uses $n-2$, since the line estimated two things, an intercept and a slope.
+**The regression ANOVA table.** $R^2$ says how much of the variation the line explains. To ask whether the line explains more than chance alone would, we compare the explained variation with the leftover variation. The two sums of squares can't be compared directly, because a sum of squares gets larger as more pieces go into it. So we divide each one by its degrees of freedom. A sum of squares divided by its degrees of freedom is a **mean square** ($MS$).
+
+The regression row uses 1 degree of freedom, for the slope. The residual row uses $n-2 = `r nrow(stream_df) - 2`$, since the line estimated two things, an intercept and a slope.
+
+$$MS_\text{Regression} = \frac{SS_\text{Regression}}{1} = \frac{`r sprintf("%.2f", ss_reg)`}{1} = `r sprintf("%.2f", ss_reg)`$$
+
+$$MS_\text{Residual} = \frac{SS_\text{Residual}}{n-2} = \frac{`r sprintf("%.2f", ss_res)`}{`r nrow(stream_df) - 2`} = `r sprintf("%.3f", ss_res / (nrow(stream_df) - 2))`$$
+
+$MS_\text{Regression}$ measures the variation the line explains, and $MS_\text{Residual}$ measures the variation left around the line. The **$F$ statistic** is their ratio, another effect over error:
+
+$$F = \frac{MS_\text{Regression}}{MS_\text{Residual}} = \frac{`r sprintf("%.2f", ss_reg)`}{`r sprintf("%.3f", ss_res / (nrow(stream_df) - 2))`} = `r sprintf("%.2f", fit_glance$statistic)`$$
+
+If temperature and DO were unrelated in the population, $F$ would tend to be near 1. Here it is about `r round(fit_glance$statistic)`, so the line explains far more variation than chance alone would. R puts all of these numbers in one table, called an ANOVA table (ANOVA stands for analysis of variance).
 
 ```{r}
 #| echo: true
@@ -340,9 +352,7 @@ anova(fit)
 anova_kable(fit)
 ```
 
-$$F = \frac{MS_\text{Regression}}{MS_\text{Residual}} = \frac{SS_\text{Regression}/1}{SS_\text{Residual}/`r nrow(stream_df) - 2`} = \frac{`r sprintf("%.2f", ss_reg)`/1}{`r sprintf("%.2f", ss_res)`/`r nrow(stream_df) - 2`} = \frac{`r sprintf("%.2f", ss_reg)`}{`r sprintf("%.3f", ss_res / (nrow(stream_df) - 2))`} = `r sprintf("%.2f", fit_glance$statistic)`$$
-
-With one predictor, $F$ and the slope's $t$ test the same thing: $F = t^2 = (`r sprintf("%.2f", fit_tidy$statistic[2])`)^2 = `r sprintf("%.2f", fit_tidy$statistic[2]^2)`$, with the same $p$. $F$ is the form that generalizes to models with more than one predictor, which is why software reports both.
+With one predictor, $F$ and the slope's $t$ test the same thing: $F = t^2 = (`r sprintf("%.2f", fit_tidy$statistic[2])`)^2 = `r sprintf("%.2f", fit_tidy$statistic[2]^2)`$, with the same $p$. @sec-9fnull shows where the $p$-value for an $F$ comes from. $F$ is the form that generalizes to models with more than one predictor, which is why software reports both.
 
 Here $R^2 = `r sprintf("%.2f", fit_glance$r.squared)`$, so stream temperature explains about `r round(fit_glance$r.squared*100)`% of the variation we observed in dissolved oxygen across sites. The remaining `r 100 - round(fit_glance$r.squared*100)`% comes from everything else the model doesn't capture (discharge, shading, groundwater input, and so on), and it shows up as the residuals.
 
@@ -405,7 +415,7 @@ Simple linear regression has three test-specific assumptions, plus the universal
 | Assumption | What it means | How to check | What a violation looks like |
 |:--------|:------------------------------|:----------|:------------|
 | Linearity | The true relationship between $x$ and $y$ is a straight line. | Residuals-versus-fitted plot | A curve, such as a U-shape |
-| Constant variance (homoscedasticity) | The spread of residuals is about the same across the whole range of $x$, the regression version of homogeneity of variance (@sec-9assumptions). | Residuals-versus-fitted plot | A funnel that widens or narrows |
+| Constant variance (homoscedasticity) | The spread of residuals is about the same across the whole range of $x$. | Residuals-versus-fitted plot | A funnel that widens or narrows |
 | Normal residuals | The residuals are approximately normally distributed. | Q-Q plot and Shapiro-Wilk | Points bending away from the Q-Q diagonal |
 
 : Assumptions of simple linear regression and how to check them. {#tbl-8assumptions}
@@ -761,7 +771,7 @@ This problem calls for a different model. More data or a better-fitting straight
 **Core ideas**
 
 -   **The slope can be tested.** @sec-correlation compared $r$ to a simulated chance window but gave no formal test with a $p$-value. Fitting a line turns that relationship into a model whose slope we can test: $H_0: \beta_1 = 0$ says there is no linear relationship. The test statistic is the slope divided by its standard error, $t = b_1 / SE(b_1)$, with $df = n-2$.
--   **Regression partitions variation the way ANOVA does.** $SS_\text{Total}$ splits into $SS_\text{Regression}$ (@sec-anova's between) and $SS_\text{Residual}$ (@sec-anova's within), and $F = MS_\text{Regression}/MS_\text{Residual}$, which equals $t^2$ with one predictor. The slope, with its confidence interval, gives the size of the effect in the units of the data. $R^2$ is the share of the variation in the DV that the model explains. A relationship can be real ($p$ small) and still explain very little, which is why you report both.
+-   **The total variation splits into two pieces.** $SS_\text{Total}$ is $SS_\text{Regression}$, which the line explains, plus $SS_\text{Residual}$, which it leaves over. Dividing each piece by its degrees of freedom gives a mean square, and $F = MS_\text{Regression}/MS_\text{Residual}$, which equals $t^2$ with one predictor. The slope, with its confidence interval, gives the size of the effect in the units of the data. $R^2$ is the share of the variation in the DV that the model explains. A relationship can be real ($p$ small) and still explain very little, which is why you report both.
 -   **Look at your data, then look at your residuals.** The test-specific assumptions are linearity, constant variance, and roughly normal residuals, on top of independence. A residuals-versus-fitted plot can show a violation that $R^2$, the slope test, and Shapiro-Wilk all miss, as the outbreak example showed.
 -   **Predict inside the observed range, and extrapolate beyond it only with good reason.** Interpolating within the observed range of $x$ is what regression is for. Extrapolating beyond it is sometimes justified, but only when you have good reason to believe the relationship stays the same shape past the range you observed.
 -   **A good $R^2$ can still be the wrong model.** The outbreak example fit a straight line to exponential growth and got $R^2=`r sprintf("%.2f", outbreak_tidy$r.squared)`$, a residuals-versus-fitted plot that clearly curved, and an extrapolated forecast about 26,000 cases short of the exponential curve the data came from. A normality check on the same residuals gives only a borderline signal, because it tests a different assumption.
