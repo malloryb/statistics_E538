@@ -268,7 +268,7 @@ knitr::kable(the_df)
 
 ```
 
-The first score of 1 is 4 below the mean, so its deviation is $-4$ and its squared deviation is $(-4)^2 = 16$. Now that nothing is negative, we can add them up. The **sum of squares (SS)** is the total of the squared deviations from the mean. For these five scores it is $16 + 9 + 1 + 4 + 16 = 46$. The formula is
+The first score of 1 is 4 below the mean, so its deviation is $-4$ and its squared deviation is $(-4)^2 = 16$. Now that nothing is negative, we can add them up. The **sum of squares (SS)** is the total of the squared deviations from the mean. For these five scores it is $16 + 9 + 1 + 4 + 16 = 46$. Squaring gives large deviations more weight. The two scores farthest from the mean, 1 and 9, contribute 32 of the 46. The formula is
 
 $$SS = \sum_{i=1}^{N}(x_{i}-\bar{x})^2$$
 
@@ -291,8 +291,6 @@ $$\text{standard deviation} = \sqrt{\text{variance}} = \sqrt{\frac{SS}{N}} = \sq
 Our standard deviation of 3.03 is easier to read than the variance. The deviations in the table range in size from 1 to 4. A variance of 9.2 is larger than every one of them because it is on the squared scale, while an SD of 3.03 falls within that range and lines up with the actual deviations.
 
 Told only that a dataset has a mean of 5 and an SD of 3.0, you can picture values clustered around 5, with a typical spread of about three units either way.
-
-Squaring gives large deviations more weight. In these five scores, a deviation of 4 adds 16 to the sum of squares, and a deviation of 1 adds only 1.
 
 @tbl-2spread sets the range from @sec-1range beside the two measures from this section, all computed for the same five scores.
 
@@ -329,7 +327,7 @@ Picture two people walking side by side. If they step forward and back in step, 
 
 ### Covariance, the measure
 
-For each pair of scores, we multiply the *deviation from the mean* of $X$ by the deviation from the mean of $Y$. A pair that is above both means or below both means gives a positive product, and a mixed pair gives a negative one. For unrelated variables, the positive and negative products roughly cancel, so their average is near 0, whatever the scales.
+A pair that is above both means or below both means gives a positive product, and a mixed pair gives a negative one. For unrelated variables, the positive and negative products roughly cancel, so their average is near 0.
 
 $\text{cov}(X,Y) = \frac{\sum_{i=1}^{N}(x_{i}-\bar{x})(y_{i}-\bar{y})}{N}$
 
@@ -553,25 +551,7 @@ ggplot(df,aes(x=move_line,y=total_error))+
 
 In principle, you could find the line that minimizes the sum of squared residuals by trying many lines and comparing their errors, but that is slow. @fig-2minimizeSS tried 25 positions and only moved the line up and down, and a full search would also have to change its slope (how steeply it rises or falls). In practice, we let software identify the line with the smallest total error. R's `lm()` function did this for every regression line drawn in this chapter's figures.
 
-@fig-2corwithLine shows seven $x,y$ pairs with their fitted line.
-
-```{r}
-#| label: fig-2corwithLine
-#| fig-cap: "An example regression line going through a few data points in a scatter plot."
-#| fig-alt: "Seven points rising left to right with a blue fitted line."
-#| out-width: "75%"
-
-x<-c(1,4,3,6,5,7,8)
-y<-c(2,5,1,8,6,8,9)
-plot_df<-data.frame(x,y)
-
-ggplot(plot_df,aes(x=x,y=y))+
-  geom_point() +
-  geom_smooth(method="lm",se=FALSE, color="#008cff", linewidth=1.2)
-
-```
-
-The slope and $r$ answer different questions. Pearson's $r$ says how closely the points follow a line, and it has no units. The slope says how much $Y$ changes for each one-unit change in $X$, in the units of the measurements, so it is the number a decision would use. We built the chocolate data so that each unit of chocolate adds 0.6 units of happiness on average, and the line fitted to the 100 people has a slope of `r sprintf('%.2f', coef(lm(happiness ~ chocolate))[2])`. That slope happens to be close to $r$ = `r sprintf('%.2f', cor(chocolate, happiness))` in these data, but the two are different quantities. If happiness were scored from 0 to 10 instead of 0 to 100, the slope would be one-tenth as large and $r$ would not change.
+The slope and $r$ answer different questions. Pearson's $r$ says how closely the points follow a line, and it has no units. The slope says how much $Y$ changes for each one-unit change in $X$, in the units of the measurements. We built the chocolate data so that each unit of chocolate adds 0.6 units of happiness on average, and the line fitted to the 100 people has a slope of `r sprintf('%.2f', coef(lm(happiness ~ chocolate))[2])`. That slope happens to be close to $r$ = `r sprintf('%.2f', cor(chocolate, happiness))` in these data, but the two are different quantities. If happiness were scored from 0 to 10 instead of 0 to 100, the slope would be one-tenth as large and $r$ would not change.
 
 ## Ways a correlation can mislead
 
