@@ -102,7 +102,7 @@ $$P(A) = P(\text{vanilla}) + P(\text{strawberry}) = 0.3 + 0.2 = 0.5$$
 
 **Expected value**
 
-The **expected value** of a probability distribution is its mean, the long-run average of the outcomes if the random process were repeated forever.
+The **expected value** of a probability distribution is its mean, the long-run average of the outcomes if the random process were repeated forever. The outcomes have to be numbers. The ice cream distribution has no expected value, because flavor is a nominal variable and there is no average of chocolate, vanilla and strawberry. The examples below use dice instead.
 
 A **random variable** is any quantity whose value is not settled in advance, such as the face a die will show or the number of rainy days next month. A random variable is discrete when its possible values are separate and countable, such as the faces of a die (see Probability distributions, below). For a discrete random variable $X$ with outcomes $x_i$ and probabilities $P(X=x_i)$, the expected value is a probability-weighted average:
 
@@ -136,13 +136,29 @@ A **conditional probability** is the probability of one thing *given that* somet
 
 We write the second one as $P(\text{exceed} \mid \text{heavy rain}) = 0.60$, read "the probability of exceeding the threshold given heavy rain." The event you are asking about goes to the left of the bar, and the condition you already know goes to the right.
 
-The order matters. Suppose heavy rain comes before 10% of days. Then 6% of all days are rainy days that exceed the threshold (60% of 10%). This 6% is the probability that both things happen on a day, counted among all days. The conditional probabilities count among a smaller group of days. Among the 20% of days that exceed it, those 6% give $P(\text{heavy rain} \mid \text{exceed}) = 0.06/0.20 = 0.30$. The division follows the general rule for a conditional probability, $P(A \mid B) = P(A \text{ and } B)/P(B)$, which keeps only the days where the condition holds. Flipping the two sides of the bar turned 0.60 into 0.30, because each version counts within a different group of days.
+The order matters. Suppose we check the stream on 200 days and heavy rain comes before 20 of them. @tbl-3rain-counts sorts the 200 days both ways.
 
-The step from 60% of 10% to 6% is the **multiplication rule**. The probability that two events both happen is the probability of the first times the conditional probability of the second given the first:
+| | Exceeds threshold | Does not exceed | Total |
+|:-----------------|------:|------:|------:|
+| **Heavy rain before** | 12 | 8 | 20 |
+| **No heavy rain** | 28 | 152 | 180 |
+| **Total** | 40 | 160 | 200 |
+
+: 200 stream days, sorted by heavy rain and by whether the stream exceeded the nutrient threshold. {#tbl-3rain-counts}
+
+- $P(\text{exceed}) = 40/200 = 0.20$ uses every day.
+- $P(\text{exceed} \mid \text{heavy rain}) = 12/20 = 0.60$ uses only the top row.
+- $P(\text{heavy rain} \mid \text{exceed}) = 12/40 = 0.30$ uses only the first column.
+
+Flipping the two sides of the bar turned 0.60 into 0.30. The same 12 days are on top both times, but the denominator is the group named to the right of the bar. Dividing by all 200 days would answer a different question, how often heavy rain and exceeding the threshold both happen: $12/200 = 0.06$.
+
+The general rule for a conditional probability is $P(A \mid B) = P(A \text{ and } B)/P(B)$, which keeps only the days where the condition holds. Here, $P(\text{heavy rain} \mid \text{exceed}) = 0.06/0.20 = 0.30$, the same answer the table gave.
+
+The **multiplication rule** goes the other way. The probability that two events both happen is the probability of the first times the conditional probability of the second given the first:
 
 $$P(\text{both}) = P(\text{first}) \times P(\text{second} \mid \text{first})$$
 
-Here, $P(\text{heavy rain and exceed}) = 0.10 \times 0.60 = 0.06$.
+Here, $P(\text{heavy rain and exceed}) = 20/200 \times 12/20 = 0.10 \times 0.60 = 0.06$.
 
 Every inference from here on uses a conditional probability. A $p$-value, which @sec-inference introduces, is a conditional probability. It is the probability of data at least this extreme *given that* the null hypothesis, introduced in @sec-4hypotheses, is true.
 
@@ -187,6 +203,8 @@ The binomial distribution models the number of "successes" in a fixed number of 
 We write this as:
 
 $X \sim \text{Binomial}(n, \theta)$
+
+Capital $X$ is the random variable, whose value is not settled yet. Lowercase $x$ is one value it could take. So $P(X = 4)$ is the probability that the variable comes out as 4.
 
 For example, if you flip a fair coin 20 times ($n=20$, $\theta=0.5$), the binomial distribution tells you the probability of getting 0 heads, 1 head, 2 heads ... all the way up to 20 heads. The bars of the distribution in @fig-3binom show the probability of each outcome, and the total always sums to 1.
 
@@ -282,17 +300,19 @@ Changing $\mu$ shifts the curve left or right. Changing $\sigma$ makes it wider 
 
 @fig-3normal-area shades the area between −1 and 1, which is about 0.68 of the total.
 
-Areas under every normal curve follow the 68-95-99.7 rule, which @sec-zscores uses again.
+::: {.callout-important title="Rule to memorize: the 68-95-99.7 rule (the empirical rule)"}
+For any normal distribution:
 
-**The 68-95-99.7 rule**\
-
-- \~68% of values fall within $1\sigma$ of the mean\
-
-- \~95% fall within $2\sigma$\
-
-- \~99.7% fall within $3\sigma$
+- About **68%** of values fall within 1 standard deviation of the mean, $\mu \pm 1\sigma$.
+- About **95%** of values fall within 2 standard deviations of the mean, $\mu \pm 2\sigma$.
+- About **99.7%** of values fall within 3 standard deviations of the mean, $\mu \pm 3\sigma$.
 
 The 2 in the 95% line is rounded. The exact cutoff for 95% is 1.96 standard deviations.
+
+**The rule holds only for normal distributions.** For a skewed variable, such as rainfall per storm, the percentages can be quite different, so check the shape before you use the rule.
+:::
+
+For example, if daily high temperatures are normally distributed with a mean of 25 °C and a standard deviation of 4 °C, about 95% of days have a high between $25 - 2(4) = 17$ °C and $25 + 2(4) = 33$ °C. We use the rule again in @sec-zscores.
 
 ```{r}
 #| label: fig-3normal-area
@@ -429,7 +449,7 @@ draw_sampling_diagram(samples_brs, black_chips,
 invisible(replicate(3, sample(pop_letters, 4, replace = TRUE)))
 ```
 
-Another variation is to draw chips **with replacement**, meaning each chip is returned to the bag before the next draw, so the same chip can turn up twice in one sample. Most studies sample without replacement, while much of statistical theory assumes replacement. When the population is large, the difference is negligible.
+Another variation is to draw chips **with replacement**, meaning each chip is returned to the bag before the next draw, so the same chip can turn up twice in one sample. Most studies sample without replacement, while much of statistical theory assumes replacement. When the population is large, the difference is negligible. With 10 chips, removing the first chip changes each remaining chip's chance from 1/10 to 1/9. With 10,000 items, the change is from 1/10,000 to 1/9,999.
 
 ### Random and non-random samples in practice
 
@@ -538,11 +558,13 @@ Panel (c) shows a second random sample, this one of 10,000 adults. Its histogram
 
 A statistic describes your data. An estimate is your best guess about the matching population parameter. An **estimator** is the formula that produces the estimate, such as "add up the values and divide by $n$." The estimate is the number that formula gives for one sample. For the mean, the statistic and the estimate are the same number, $\hat\mu = \bar x$, as the table shows.
 
-| Symbol | What is it? | Do we know it? |
-|-----|--------------------------|-----------------------------|
-| $\bar{x}$ | Sample mean | Yes, calculated from the raw data |
-| $\mu$ | True population mean | Almost never known for sure |
-| $\hat{\mu}$ | Estimate of the population mean | Yes, for simple random samples $\hat\mu=\bar x$ |
+| Symbol | What is it? | Do we know it? | Does it change from sample to sample? |
+|-----|--------------------|-----------------------|---------------------|
+| $\bar{x}$ | Sample mean | Yes, calculated from the raw data | Yes |
+| $\mu$ | True population mean | Almost never known for sure | No, it is one fixed value |
+| $\hat{\mu}$ | Estimate of the population mean | Yes, for simple random samples $\hat\mu=\bar x$ | Yes |
+
+The population's values stay fixed, and we do not see them. The sample's values change every time we draw a new sample. The next sections describe how much they change.
 
 ## The law of large numbers
 
@@ -554,7 +576,7 @@ $$n \to \infty \quad \Rightarrow \quad \bar{x} \to \mu$$
 
 Although easiest to see with the mean, the law applies to many sample statistics: proportions, variances, correlations, and more.
 
-In practice, any single sample statistic will differ somewhat from the population parameter. Even the sample of 10,000 in @fig-3coffeeDist has a mean of `r sprintf("%.3f", mean(samp10000$x))` cups, not exactly 2.
+In practice, any single sample statistic will differ somewhat from the population parameter. Even the sample of 10,000 in @fig-3coffeeDist has a mean of `r sprintf("%.3f", mean(samp10000$x))` cups, not exactly 2. The law of large numbers has no minimum sample size at which it starts to apply. The error tends to shrink gradually as $n$ grows, and the standard error, later in this chapter, measures how large it typically is.
 
 **The law of large numbers needs random sampling.** $\bar{x}$ settles near the mean of whatever population your sampling method actually reaches. Survey 10,000 people inside coffee shops and $\bar{x}$ will settle, very precisely, on the average for coffee-shop customers, which is not the average for all adults.
 
@@ -666,7 +688,7 @@ The histogram of means in @fig-3unifmany is not flat. It is bell-shaped and cent
 
 ### Beyond the mean
 
-Although we've focused on means, the same idea applies to any statistic: medians, standard deviations, maximum values, and so on. Each has its own sampling distribution, which describes how that statistic behaves across repeated samples. The sample mean is the most important case, because most of classical inference uses it. To illustrate, suppose we draw 10,000 samples of size $n=50$ from one river, where total phosphorus is normally distributed with mean 100 µg/L and standard deviation 15 µg/L. The numbers are invented, and later sections use the same river. For each sample we compute the mean, standard deviation, maximum, and median, then plot the histograms of these values (@fig-3samplestats).
+Although we've focused on means, the same idea applies to any statistic: medians, standard deviations, maximum values, and so on. Each has its own sampling distribution, which describes how that statistic behaves across repeated samples. The sample mean is the most important case, because most of classical inference uses it. To illustrate, suppose we draw 10,000 samples of size $n=50$ from one river, where total phosphorus is normally distributed with mean 100 µg/L and standard deviation 15 µg/L. Later sections use the same river. For each sample we compute the mean, standard deviation, maximum, and median, then plot the histograms of these values (@fig-3samplestats).
 
 ```{r}
 #| label: fig-3samplestats
@@ -1087,7 +1109,9 @@ knitr::kable(data.frame(Observation = 1:10,
 
 The two columns are close but not identical, because $\bar{x}$ and $s$ are estimates of $\mu = 100$ and $\sigma = 25$ from only ten observations.
 
-Once you standardize a score, areas under the normal curve tell you how unusual it is. @fig-3normalSDspercents labels those areas. A $z$-score between −1 and 1 is common, and one beyond ±2 is rare.
+You can also go from a $z$-score back to a value. Multiply by the standard deviation and add the mean: $x = \mu + z\sigma$, or $x = \bar{x} + zs$ with sample values. For the stream above, with a mean of 12 °C and an SD of 2 °C, a $z$-score of 1.5 is $12 + 1.5(2) = 15$ °C.
+
+Once you standardize a score, areas under the normal curve tell you how unusual it is. About 68% of $z$-scores fall between −1 and 1, so those values are common. Only about 5% fall beyond ±2, so those values are rare. @fig-3normalSDspercents labels the area in each interval.
 
 ## Estimating population parameters
 
@@ -1342,6 +1366,8 @@ $$CI_{95} = \bar{x} \pm 1.96\,\frac{\sigma}{\sqrt{n}}$$
 
 For a level other than 95%, replace 1.96 with the corresponding normal quantile. For 90%, 5% is left in each tail, so the cutoff is the 95th percentile of the standard normal, `qnorm(0.95)` = 1.64.
 
+A higher confidence level gives a wider interval. To capture $\mu$ in a larger share of samples, each interval has to reach farther. With $\bar{x} = 50$ and a standard error of 2, the 90% interval is [46.7, 53.3], the 95% interval is [46.1, 53.9], and the 99% interval, which uses 2.58, is [44.8, 55.2].
+
 The $\pm$ form is how you compute the interval, not how you report it. Report the interval by its two bounds, in square brackets. For example, a sample mean of 50 with a standard error of 2 gives $50 \pm 1.96(2) = 50 \pm 3.92$, reported as 95% CI [46.1, 53.9].
 
 **What the 95% means**
@@ -1388,7 +1414,18 @@ ggplot(ci_df, aes(y = sample, colour = covers)) +
 : Misreadings of a confidence interval and the correct readings. {#tbl-3ci-readings}
 :::
 
-**Reading an interval against a target.** Suppose a second river, whose true mean we do not know, has an invented phosphorus target of 110 µg/L. A sample of 25 readings has a mean of 106. With $\sigma = 15$, the standard error is $15/\sqrt{25} = 3$, and $106 \pm 1.96(3) = 106 \pm 5.88$ gives 95% CI [100.1, 111.9]. The estimate alone suggests the river meets its target. The interval goes past 110, so a true mean almost 2 µg/L over the target is also plausible.
+**Reading an interval against a target.** Suppose a second river has a phosphorus target, meaning its true mean should be no higher than 110 µg/L. We do not know the river's true mean, but we assume its standard deviation is also $\sigma = 15$. A sample of 25 readings has a mean of 106. The standard error is $15/\sqrt{25} = 3$, and $106 \pm 1.96(3) = 106 \pm 5.88$ gives 95% CI [100.1, 111.9]. The estimate alone suggests the river meets its target. The interval extends past 110, so a true mean almost 2 µg/L over the target is also plausible, and these 25 readings do not settle whether the river meets it.
+
+@tbl-3two-ranges compares two ranges for that river.
+
+| Question | Spread used | Range |
+|:-----------------------------------|:-----------|:---------------------------|
+| Where do most single readings fall? | $\sigma = 15$ | about $106 \pm 2(15)$, or 76 to 136 µg/L |
+| Which values are plausible for the mean? | $SE = 3$ | 95% CI [100.1, 111.9] µg/L |
+
+: The range of single readings and the confidence interval for the mean. {#tbl-3two-ranges}
+
+The first range assumes the readings are roughly normal. It is about five times as wide as the second, because the standard error is $\sigma$ divided by $\sqrt{25} = 5$.
 
 **When $\sigma$ is unknown**
 
@@ -1400,7 +1437,7 @@ The $n-1$ correction is already built into $s$, so the denominator here is still
 
 Estimating $\sigma$ with $s$ adds uncertainty, because $s$ itself varies from sample to sample, as @fig-3sdbias-simulation showed. To account for this, we swap the normal cutoffs for those from the $t$-distribution (@sec-ttests), which depends on sample size. With small $n$, the $t$ values are larger, so the CI widens. At $n = 5$ the 95% cutoff is 2.78 instead of 1.96. As $n$ grows, $t$ values shrink toward 1.96 (2.05 at $n = 30$), and the $t$-based CI becomes indistinguishable from the normal version.
 
-**A confidence interval shows how precise an estimate is.** A larger $n$ gives a smaller standard error and so a narrower interval. With $\sigma = 15$:
+**A confidence interval shows how precise an estimate is.** A wide interval means the estimate is imprecise, and a narrow one means it is precise. A larger $n$ gives a smaller standard error and so a narrower interval. With $\sigma = 15$:
 
 $$\begin{aligned}
 n = 25: \quad SE &= 15/\sqrt{25} = 3, \quad \bar{x} \pm 1.96 \times 3 = \bar{x} \pm 5.88 \\[1.2ex]
@@ -1408,8 +1445,6 @@ n = 100: \quad SE &= 15/\sqrt{100} = 1.5, \quad \bar{x} \pm 1.96 \times 1.5 = \b
 \end{aligned}$$
 
 Four times as many observations make the interval half as wide, because the standard error falls with the square root of $n$. Halving the width again would take 400 observations. Precision gets expensive, so it helps to decide how narrow an interval you need before you collect the data.
-
-A wide interval means the estimate is imprecise, and a narrow one means it is precise.
 
 ## Chapter Summary
 
