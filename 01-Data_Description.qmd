@@ -439,7 +439,9 @@ The risk is that something other than the manipulation also differs between the 
 
 Some experiments cannot ethically be run. Suppose we wanted to know if smoking causes lung cancer. Observing smokers and non-smokers can only get us so far, because those groups differ in many ways besides smoking, like occupation, income, and diet. A true experiment would require randomly assigning people to smoke or not, and that would be unethical. The same problem limits medical research, where we know surprisingly little about how certain drugs or exposures affect pregnant people, precisely because we cannot ethically assign them to risky conditions.
 
-In environmental science the limitation is usually not ethics but feasibility. There is no control planet to set aside as a baseline, and nobody can change precipitation or temperature across a whole region. Because of limits like these, much of the field relies on **non-experimental research**, research in which the researcher observes conditions instead of assigning them. This chapter covers three common forms.
+In environmental science the limitation is usually not ethics but feasibility. There is no control planet to set aside as a baseline, and nobody can change precipitation or temperature across a whole region. Because of limits like these, much of the field relies on **non-experimental research**, research in which the researcher observes conditions instead of assigning them. This chapter covers four common forms.
+
+**Correlational studies** measure two or more variables as they occur and ask whether they are related. Nobody creates conditions to compare. Recording road density and amphibian counts at a set of ponds is a correlational study, and @sec-correlation covers what its results can and cannot show.
 
 **Quasi-experiments** compare conditions the researcher did not create. You cannot control what a factory discharges into a river, but you can compare reaches above and below the outfall and use statistical tools to account for the other factors you could not hold constant.
 
@@ -447,24 +449,31 @@ In environmental science the limitation is usually not ethics but feasibility. T
 
 **Case studies** go deep on a single event or place: the aftermath of a wildfire, the ecology of a threatened habitat, the consequences of a policy. One case is tied to its context, but a well-designed one can still expose a mechanism that will generalize elsewhere. A drought in one forest can show how water potential and transpiration respond to stress, which helps anticipate what other forests will do.
 
-@tbl-1study-types sets the four designs side by side. Only the experiment assigns conditions at random, which is why it supports the strongest claims about cause.
+@tbl-1study-types sets the five designs side by side. Only the experiment assigns conditions at random, which is why it supports the strongest claims about cause.
 
 ```{r}
 #| label: tbl-1study-types
-#| tbl-cap: "Four kinds of study compared on who sets the conditions, whether they are randomized, and what each can say about cause."
+#| tbl-cap: "Five kinds of study compared on who sets the conditions, whether they compare conditions, whether they are randomized, and what each can say about cause."
+#| tbl-colwidths: [17,19,13,14,18,19]
 
 study_types <- data.frame(
-  design   = c("Experiment", "Quasi-experiment", "Time series", "Case study"),
+  design   = c("Experiment", "Quasi-experiment", "Correlational study", "Time series",
+               "Case study"),
   who      = c("The researcher", "Nature or someone else",
+               "Nobody (variables measured as they occur)",
                "Nobody (one system over time)", "Nobody (one event)"),
-  random   = c("Yes", "No", "No", "No"),
+  compares = c("Yes", "Yes", "No", "No", "No"),
+  random   = c("Yes", "No", "No", "No", "No"),
   example  = c("Fertilizer plots", "Reaches above vs. below an outfall",
+               "Road density and amphibian counts",
                "Global temperature record", "One forest's drought response"),
   cause    = c("Strongest", "With care, after accounting for other factors",
+               "Association, not cause",
                "Trend, not cause", "A mechanism to test elsewhere")
 )
 knitr::kable(study_types,
-             col.names = c("Design", "Who sets the conditions?", "Randomized?",
+             col.names = c("Design", "Who sets the conditions?",
+                           "Compares conditions?", "Randomized?",
                            "Environmental example", "What it can say about cause"))
 ```
 
@@ -714,7 +723,47 @@ Whenever you see an average of averages, check whether the groups behind it were
 
 So far we have three summaries of the "middle" of a dataset. When they disagree, the disagreement tells you about the shape of the distribution.
 
-A distribution is **symmetric** when its left and right halves are mirror images around the center. It is **right-skewed** when a long tail of high values stretches out to the right, and **left-skewed** when the long tail is on the left.
+A distribution is **symmetric** when its left and right halves are mirror images around the center. It is **right-skewed** when a long tail of high values stretches out to the right, and **left-skewed** when the long tail is on the left. @fig-1skewdirection draws one of each.
+
+```{r}
+#| label: fig-1skewdirection
+#| fig-cap: "A right-skewed and a left-skewed distribution. Skew is named for the side the long tail is on. The mean is pulled farthest toward the tail."
+#| fig-alt: "Two smooth curves side by side. The right-skewed curve peaks on the left and has a long tail to the right, with the mode, median and mean marked in that order from left to right. The left-skewed curve is its mirror image, with a long tail to the left and the mean, median and mode marked in that order from left to right."
+#| out-width: "92%"
+#| fig-asp: 0.42
+
+library(ggplot2)
+
+# a gamma curve (shape 3) and its mirror image
+x_sk   <- seq(0, 10, by = 0.02)
+sides  <- c("Right-skewed", "Left-skewed")
+curves <- data.frame(
+  side = factor(rep(sides, each = length(x_sk)), levels = sides),
+  x    = c(x_sk, 10 - x_sk),
+  y    = rep(dgamma(x_sk, shape = 3), 2)
+)
+ctr <- c(mode = 2, median = qgamma(0.5, shape = 3), mean = 3)
+marks <- data.frame(
+  side    = factor(rep(sides, each = 3), levels = sides),
+  measure = factor(rep(names(ctr), 2), levels = names(ctr)),
+  x       = c(ctr, 10 - ctr),
+  y       = rep(dgamma(ctr, shape = 3), 2)
+)
+
+ggplot(curves, aes(x, y)) +
+  geom_area(fill = "grey90") +
+  geom_line(color = "grey45", linewidth = 0.8) +
+  geom_segment(data = marks, aes(xend = x, yend = 0, color = measure, linetype = measure),
+               linewidth = 1.3) +
+  facet_wrap(~ side) +
+  scale_color_manual(NULL, values = c(mode = "#f5d547", median = "#10377f", mean = "limegreen")) +
+  scale_linetype_manual(NULL, values = c(mode = "solid", median = "solid", mean = "dotted")) +
+  scale_y_continuous(breaks = NULL, expand = expansion(mult = c(0, 0.08))) +
+  scale_x_continuous(breaks = NULL) +
+  labs(x = "Value", y = "How common") +
+  theme(legend.position = "bottom", legend.key.width = grid::unit(1.1, "cm"),
+        strip.text = element_text(size = 12, face = "bold"))
+```
 
 Temperature's mean (`r round(mean(airquality$Temp),1)`°F) and median (`r median(airquality$Temp)`°F) are only about 1°F apart, which is what you expect when a distribution is roughly symmetric. Ozone's mean (`r round(mean(airquality$Ozone, na.rm = TRUE), 1)` ppb) and median (`r median(airquality$Ozone, na.rm = TRUE)` ppb) are about 10 ppb apart.
 
@@ -806,6 +855,8 @@ The mean and the median both describe the ozone data correctly, and they answer 
 
 : Which measure of center best describes a typical value for each distribution shape. {#tbl-1center-shape}
 
+**A limit on one side often produces skew.** Rainfall per storm cannot go below zero, and an occasional storm is very large, so the long tail is on the right. Income and home prices work the same way. Canopy cover in a mature, undisturbed forest cannot go above 100%, and an occasional plot is much lower, so its long tail is on the left.
+
 ## Measures of variation (differentness)
 
 Central tendency tells us what values have in common. Measures of variation tell us how they differ. Any dataset whose values are not all identical shows some variation, and summarizing that spread matters as much as finding the center, because two datasets with the same center can differ widely in spread. Daily highs that all fall between 76°F and 80°F and daily highs that run from 56°F to 97°F could share a mean near 78°F.
@@ -818,7 +869,18 @@ Consider these 10 ordered numbers:
 
 The **range** is the largest value minus the smallest value. Here the smallest is 1 and the largest is 24, so the range is 24 - 1 = 23. The range quickly shows the boundaries of the data and can flag possible outliers. For instance, if you expected values between 1 and 7 but found one at 340,500, you'd know something unusual happened and might investigate.
 
-The range uses only two numbers and ignores everything in between, so a single unusual value moves it a long way. Drop the single value of 24 and the largest value becomes 9, so the range falls from 23 to 9 - 1 = 8. We want a measure built from *every* observation, one that says how far a typical value is from the center.
+The range uses only two numbers and ignores everything in between, so a single unusual value moves it a long way. Drop the single value of 24 and the largest value becomes 9, so the range falls from 23 to 9 - 1 = 8.
+
+The range also cannot tell these two sets apart.
+
+| Set | Values | Range |
+|:----|:------------------------------|------:|
+| A   | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 | 9 |
+| B   | 1, 1, 1, 1, 1, 10, 10, 10, 10, 10 | 9 |
+
+Set A is spread evenly from 1 to 10. Set B has every value at one end or the other and nothing in the middle. Both have a range of 9.
+
+We want a measure built from *every* observation, one that says how far a typical value is from the center.
 
 That measure is the variance, and its square root the standard deviation. We build both in the next chapter, because the same building block, how far each value is from the mean, describes how one variable varies and also how two variables vary *together*, which is what correlation measures.
 
@@ -844,7 +906,7 @@ When the numbers and the graph disagree, believe the graph. A summary can only r
 -   **Operationalization and measurement.** Turning a broad concept like *soil health* into something recordable is a decision you have to make and justify, not something the data hand you.
 -   **Scales of measurement.** Nominal, ordinal, interval, and ratio, plus the continuous-versus-discrete distinction. These determine which statistical tools are available to you. @sec-6nonparametric uses the ordinal scale to choose a rank-based test over a $t$-test.
 -   **Independent and dependent variables.** The roles variables play in an analysis, and the several vocabularies used to describe them.
--   **Experimental and non-experimental research.** Environmental science rarely permits full experimental control, so the field relies on quasi-experiments, long-term time series, and case studies.
+-   **Experimental and non-experimental research.** Environmental science rarely permits full experimental control, so the field relies on correlational studies, quasi-experiments, long-term time series, and case studies.
 -   **Plot first.** A plot of every value shows patterns such as a seasonal arc, a histogram shows the shape of the distribution, and bin width is a choice that changes what you see.
 -   **Central tendency.** The mode, median, and mean each summarize the "middle" differently, and they diverge when data are skewed.
 -   **The weighted mean.** When you average group means from groups of unequal size, weight each group mean by its group's $n$. A plain average of group means treats a small group as being as informative as a large one.
