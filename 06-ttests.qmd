@@ -80,7 +80,7 @@ Gosset set out to measure how much extra uncertainty small samples add. He deriv
 
 We often compare a sample mean to a reference (drinking-water standard, historical average) or compare two conditions (before/after, site A vs site B). A $t$-test asks whether the observed difference is larger than we would expect from sampling variation alone, given $n$ and the variability in the data. @sec-errors-power added two questions to every test: how large the effect is, and whether the design had the power to detect it. Both carry over to the $t$-tests here.
 
-This chapter works with one sample. When the outcome is a measurement, the **one-sample $t$-test** compares the sample mean to a reference value ($\mu_0$). When the data are too skewed to trust the $t$-test, a rank-based test asks the same question without assuming normality. When the outcome is a category, the chi-square goodness-of-fit test compares the count in each category with a stated pattern.
+This chapter works with one sample. When the outcome is a measurement, the **one-sample $t$-test** compares the sample mean to a reference value ($\mu_0$). When the data are too far from normal to trust the $t$-test, a rank-based test asks the same question without assuming normality. When the outcome is a category, the chi-square goodness-of-fit test compares the count in each category with a stated pattern.
 
 @sec-twosample compares two conditions with the same three kinds of test. A paired design measures the same units twice, and its test is a one-sample test on the differences, so it builds directly on this chapter. An independent design compares two groups of different units.
 
@@ -287,6 +287,7 @@ ggplot(data.frame(t = t_vals, region = abs(t_vals) >= crit_9), aes(x = t)) +
 
 Most of the 1,000 values fall between $-2$ and $2$. About `r round(pct_beyond_crit)`% fall beyond $\pm 2.26$, close to the 5% the cutoff is built to allow. The blue curve is the $t$ distribution with 9 degrees of freedom, and the histogram follows it. Software uses that curve in place of a simulation to find how often chance alone produces a $t$ as large as the one observed in a study.
 
+The **null distribution** of $t$ is the distribution of $t$ values across many samples when $H_0$ is true. The 1,000 simulated $t$ values in @fig-6t-sim are draws from this distribution at $df = 9$. It is the $t$ version of @sec-inference's chance window and of the sampling distribution of the sample mean under $H_0$. It is a different curve from the null population distribution, which describes individual values.
 
 ## The one-sample $t$-test {#sec-6onesample}
 
@@ -352,17 +353,13 @@ t.test(sound_db, mu = 50)
 
 "Not significant" does not mean the area meets the guideline. The estimated exceedance is `r round(x,0) - 50` dB, and the confidence interval says the true mean could be as low as about `r round(ci_lo)` dB, just under the guideline, or as high as about `r round(ci_hi)` dB, well over it. Ten sites with this much variation cannot tell those possibilities apart, so the question stays open until more sites are measured.
 
+**A mean below the limit does not show compliance.** Suppose a monitoring report on a site with 6 wells says the following. The numbers are invented.
+
+> Mean nitrate was 8.6 mg/L. It did not differ significantly from the 10 mg/L limit, $t(5) = -1.43$, $p = 0.212$, 95% CI [6.08, 11.12] mg/L. The site is therefore in compliance.
+
+The report's last sentence does not follow from its numbers. The sample mean is below the limit, but the interval runs past 10 to 11.12 mg/L, so a true mean over the limit is also consistent with these six wells. The test failed to reject $H_0: \mu = 10$, and failing to reject does not show which side of the limit the true mean is on. The report can say that the estimate is below the limit and that six wells are too few to settle whether the site complies.
+
 **Assumptions check.** The 10 sound levels spread evenly around the mean of 61 dB with no outliers, so approximate normality is reasonable. @sec-6assumptions covers how to check this.
-
-### Interpreting $t$
-
-The highway noise $t$ of 1.94 can be placed among the $t$ values that chance alone produces. Under $H_0$, sample means far from $\mu_0$ are unlikely, so large values of $|t|$ are rare. The decision rule for a $t$-test follows from this. If the observed $t$ falls beyond the critical values, reject $H_0$.
-
-The **null distribution** of $t$ is the distribution of $t$ values across many samples when $H_0$ is true. For the highway noise example, it is the distribution of $t$ values from many samples of 10 sites if the true mean were exactly the 50 dB guideline. The 1,000 simulated $t$ values in @fig-6t-sim are draws from this distribution at $df = 9$. It is the $t$ version of @sec-inference's chance window and of the sampling distribution of the sample mean under $H_0$. It is a different curve from the null population distribution, which describes individual values.
-
-Under $H_0$, $t$ is most likely to be near zero. The distribution is symmetric, so half of all $t$-values are at or above zero and half are at or below.
-
-The highway noise $t$ of 1.94 is in the upper tail of this distribution, short of the critical value of 2.26. Its exact $p$-value comes from software, and the one-tailed section below uses it.
 
 ### Getting $p$-values for $t$
 
@@ -475,12 +472,6 @@ One-sample, where the effect is the sample mean against the reference value:
 > Mean sound level near the highway was `r sprintf("%.1f", tt$estimate)` dB, `r sprintf("%.1f", x - 50)` dB above the 50 dB guideline. The difference was not statistically significant, $t(9) = `r sprintf("%.2f", tt$statistic)`$, $p `r fmt_p_eq(tt$p.value)`$, 95% CI for the mean [`r sprintf("%.2f", tt$conf.int[1])`, `r sprintf("%.2f", tt$conf.int[2])`] dB, Cohen's $d = `r sprintf("%.2f", (x - 50)/s)`$.
 :::
 
-**A mean below the limit does not show compliance.** Suppose a monitoring report on a site with 6 wells says the following. The numbers are invented.
-
-> Mean nitrate was 8.6 mg/L. It did not differ significantly from the 10 mg/L limit, $t(5) = -1.43$, $p = 0.212$, 95% CI [6.08, 11.12] mg/L. The site is therefore in compliance.
-
-The report's last sentence does not follow from its numbers. The sample mean is below the limit, but the interval runs past 10 to 11.12 mg/L, so a true mean over the limit is also consistent with these six wells. The test failed to reject $H_0: \mu = 10$, and failing to reject does not show which side of the limit the true mean is on. The report can say that the estimate is below the limit and that six wells are too few to settle whether the site complies.
-
 ## Parametric vs. nonparametric tests {#sec-6nonparametric}
 
 The one-sample $t$-test needs a continuous outcome that is roughly normal. This section covers what to do when that assumption isn't met.
@@ -552,7 +543,7 @@ The $t$-test's $p$-value can't be trusted for these data, so we use the Wilcoxon
 
 **How it works.** Subtract 200 from each sample. A negative difference means the sample is below the screening level. The test ranks the *absolute* differences from smallest to largest, ignoring the sign. Then it adds up the ranks of the positive differences, the samples above 200 ppm. That sum is $V$.
 
-If the median is really at 200 ppm, a sample's rank (how far it is from 200) has nothing to do with whether it is above or below 200. If the median is below 200, most differences are negative, and $V$ is small.
+If the values are symmetric around 200 ppm, a sample's rank (how far it is from 200) has nothing to do with whether it is above or below 200. If the median is below 200, most differences are negative, and $V$ is small.
 
 **Its assumption.** The signed-rank test does not need normality. It assumes the values are symmetric around their median, which is a milder assumption. These data strain it too, because the 410 sample sits far out on one side. We'll run the test anyway, because the 410 sample counts only as the top rank. It would have the same rank at 4,000 ppm. Step 3 comes back to this sample.
 
@@ -585,7 +576,7 @@ knitr::kable(
 )
 ```
 
-**How the null distribution of $V$ is built.** Under $H_0$, with the median at 200 ppm, each sample is equally likely to be above or below 200, whatever its rank. With 10 samples there are $2^{10} = 1{,}024$ equally likely sign patterns. Each pattern gives one value of $V$, and listing all 1,024 gives the exact null distribution of $V$ in @fig-6lead-null. No new samples are collected to build it.
+**How the null distribution of $V$ is built.** Under $H_0$, with the values symmetric around a median of 200 ppm, each sample is equally likely to be above or below 200, whatever its rank. With 10 samples there are $2^{10} = 1{,}024$ equally likely sign patterns. Each pattern gives one value of $V$, and listing all 1,024 gives the exact null distribution of $V$ in @fig-6lead-null. No new samples are collected to build it.
 
 ```{r}
 #| label: fig-6lead-null
@@ -617,11 +608,11 @@ ggplot(tibble(V = lead_null, region = lead_null <= lead_crit), aes(x = V, fill =
 
 A $V$ of 10 or less comes from `r sum(lead_null <= 10)` of the 1,024 patterns, so the exact one-tailed $p$ is `r sum(lead_null <= 10)`/1,024 = `r sprintf("%.3f", p_exact_lead)`, the value R reported. The critical value is `r lead_crit`, so the observed $V$ is in the rejection region, and the test rejects $H_0$. The sample median is `r median(lead)` ppm, `r 200 - median(lead)` ppm under the screening level, and the test supports a median lead level below 200 ppm.
 
-Nothing in this null distribution assumed a shape for lead in soil. The only inputs were the 10 ranks and the 50/50 sign rule from $H_0$.
+This null distribution did not assume that lead in soil is normal. It used the 10 ranks and the 50/50 sign rule. That rule holds for every rank only if the values are symmetric around 200 ppm under $H_0$, which is the test's one shape assumption.
 
 **Step 3: decide what the result does and does not say.** The signed-rank result says the *median* sample is below 200 ppm. It does not say the whole lot is below 200 ppm. One sample is more than twice the screening level, and the test does not change that. Which center matters, the median or the mean, depends on the decision. If the decision depends on average exposure across the lot, the mean is the quantity to test, and a high sample raises the mean.
 
-A confidence limit shows the problem in ppm. The sample mean is `r sprintf("%.1f", mean(lead))` ppm, with $s = `r sprintf("%.1f", sd(lead))`$ ppm. The owners need to show that the mean is below 200, so the useful number is the highest mean that is still consistent with the data. With the one-tailed critical value for $df = 9$, 1.83, that upper limit is
+We can check the mean with a one-sided 95% confidence interval. The intervals so far had a lower and an upper end, with 2.5% in each tail. The owners only need to rule out a mean of 200 ppm or more, so here we compute only the upper end and put the whole 5% in that tail. The sample mean is `r sprintf("%.1f", mean(lead))` ppm, with $s = `r sprintf("%.1f", sd(lead))`$ ppm. The owners need to show that the mean is below 200, so the useful number is the highest mean that is still consistent with the data. With the one-tailed critical value for $df = 9$, 1.83, that upper limit is
 
 $$\bar{x} + t_{crit} \cdot \frac{s}{\sqrt{n}} = 190.9 + 1.83 \times \frac{80.8}{\sqrt{10}} \approx 238 \text{ ppm}.$$
 
@@ -640,7 +631,7 @@ lead_t <- t.test(lead, mu = 200, alternative = "less")
 +:---------------+:-----------------------------------------------------------------------------------+
 | Purpose        | Is the center of the values different from a reference value?                      |
 |                |                                                                                    |
-|                | One sample, or paired differences, too skewed to trust $t$                         |
+|                | One sample, or paired differences, not normal                                      |
 +----------------+------------------------------------------------------------------------------------+
 | Hypotheses     | $H_0$: the median equals the reference value (for paired data, the median          |
 |                | difference is 0)                                                                   |
@@ -720,7 +711,7 @@ design_gof("Lake zone (4 zones)",
            "Do the observed counts match the expected pattern?")
 ```
 
-Every other test so far has had a dependent variable measured on each unit, usually compared across groups that an independent variable defines. Here there is only one variable, lake zone, and nothing is measured on the fish beyond which zone they turned up in. The counts *are* the data, and the comparison is against an expectation rather than against another group.
+The other tests in this chapter used a number measured on each unit, a sound level or a lead concentration, and compared its mean or median with a reference value. Here nothing is measured on the fish beyond which zone they turned up in. There is one variable, lake zone, and the counts *are* the data. The comparison is between those counts and the counts the stated pattern predicts.
 
 ```{r}
 observed_gof <- c(A = 38, B = 61, C = 52, D = 49)
@@ -809,7 +800,7 @@ With $df = 3$, the critical value at $\alpha = 0.05$ is 7.81 (the same one marke
 
 ## Chapter Summary
 
-**Why it matters.** A one-sample test asks whether one sample departs from a reference value. The $t$-test handles means, a rank-based test handles small samples too skewed to trust $t$, and the chi-square goodness-of-fit test handles counts in categories. The $t$ and chi-square curves are shortcuts that hold only under their conditions. @sec-twosample uses the same three kinds of test to compare two conditions.
+**Why it matters.** A one-sample test asks whether one sample departs from a reference value. The $t$-test handles means, a rank-based test handles small samples too far from normal to trust $t$, and the chi-square goodness-of-fit test handles counts in categories. The $t$ and chi-square curves are shortcuts that hold only under their conditions. @sec-twosample uses the same three kinds of test to compare two conditions.
 
 **Core ideas**
 
@@ -820,5 +811,5 @@ With $df = 3$, the critical value at $\alpha = 0.05$ is 7.81 (the same one marke
 -   **Report the effect in its units, with its CI.** The highway mean was 11 dB above the guideline, 95% CI for the mean [48.18, 73.82] dB. The result was not significant, and an interval that wide leaves the question open. "Not significant" does not show that the area meets the guideline.
 -   **The tail choice changes $p$ for the same data.** For the highway noise example, $t(9) = 1.94$ gives a one-tailed $p$ of 0.042 and a two-tailed $p$ of 0.084. Decide which you need before seeing the result, using the rule from Sections [-@sec-4whichtail] and [-@sec-5tails].
 -   **Every curve is a shortcut.** The $t$ and chi-square curves approximate null distributions we could build by simulation, and each is accurate only under its conditions. For $t$ that is normality, and for chi-square it is large enough expected counts. A rank-based test skips the curve and lists every arrangement of the ranks instead.
--   **Check the assumption first, then choose the test.** When the outcome is too skewed to trust $t$, the Wilcoxon signed-rank test ranks each value's distance from the reference value. In the lead example, the histogram showed one sample at 410 ppm, far from the other nine, so we ran the signed-rank test, which gave $p = 0.042$. The 410 sample counted only as the top rank. It still needed follow-up.
+-   **Check the assumption first, then choose the test.** When the outcome is too far from normal to trust $t$, the Wilcoxon signed-rank test ranks each value's distance from the reference value. In the lead example, the histogram showed one sample at 410 ppm, far from the other nine, so we ran the signed-rank test, which gave $p = 0.042$. The 410 sample counted only as the top rank. It still needed follow-up.
 -   **Goodness of fit compares counts with a stated pattern.** The chi-square goodness-of-fit test takes one categorical variable and asks whether its observed counts match the counts the pattern predicts.
