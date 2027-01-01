@@ -288,6 +288,8 @@ The **standard deviation (SD)** is the square root of the variance. It is in the
 
 $$\text{standard deviation} = \sqrt{\text{variance}} = \sqrt{\frac{SS}{N}} = \sqrt{\frac{\sum_{i=1}^{N}(x_{i}-\bar{x})^2}{N}}$$
 
+Read the last version from the inside out. $x_i - \bar{x}$ is each score's deviation from the mean. The square removes the negatives, and $\sum$ adds the squared deviations to give $SS$. Dividing by $N$ gives the variance. The square root returns the result to the units of the data.
+
 Our standard deviation of 3.03 is easier to read than the variance. The deviations in the table range in size from 1 to 4. A variance of 9.2 is larger than every one of them because it is on the squared scale, while an SD of 3.03 falls within that range and lines up with the actual deviations.
 
 Told only that a dataset has a mean of 5 and an SD of 3.0, you can picture values clustered around 5, with a typical spread of about three units either way.
@@ -399,11 +401,6 @@ ggplot(quad_df, aes(x = chocolate, y = happiness)) +
   theme(legend.position = "bottom")
 ```
 
-The formula above divides by $N$, which is the population version, and that is what the table computes. R's `cov()` and `sd()` divide by $n-1$ instead, for a reason @sec-3estsd explains. Dividing by $n-1$ makes the covariance $n/(n-1)$ times larger. It makes each standard deviation $\sqrt{n/(n-1)}$ times larger, so the product of the two standard deviations is also $n/(n-1)$ times larger. Pearson's $r$, defined below, divides the covariance by that product, so the factor cancels and $r$ comes out identical either way:
-
-$$\frac{\frac{n}{n-1}\,\text{cov}(X,Y)}{\sqrt{\frac{n}{n-1}}\,\text{SD}_X \cdot \sqrt{\frac{n}{n-1}}\,\text{SD}_Y} = \frac{\cancel{\frac{n}{n-1}}\,\text{cov}(X,Y)}{\cancel{\frac{n}{n-1}}\,\text{SD}_X \, \text{SD}_Y} = \frac{\text{cov}(X,Y)}{\text{SD}_X \, \text{SD}_Y}$$
- If you compute the covariance itself in R, though, expect a number 10/9 times the one in this table, about 11% larger, because the table has $n = 10$.
-
 The size of a covariance is hard to interpret. Just as variance is tied to squared units, covariance is tied to the scales of both variables. If happiness were scored from 0 to 10 instead of 0 to 100, every happiness deviation would be one-tenth as large, and so would the covariance, even though the relationship between chocolate and happiness would be the same. So a covariance of `r sprintf('%.1f', cov_N)` tells us the sign of the relationship but not its strength. To compare strength across variables with different units or scales, we rescale the covariance, and the rescaled value is Pearson's $r$.
 
 ### Pearson's $r$ {#sec-2pearson}
@@ -433,15 +430,23 @@ r &= \frac{`r sprintf('%.1f', cov_N)`}{`r sprintf('%.3f', sd_c)` \times `r sprin
 
 That is a positive correlation, a little more than halfway from 0 to 1. For all 100 people in @fig-2scatter1, R gives $r$ = `r sprintf('%.2f', cor(chocolate, happiness))`, which matches the upward pattern in the scatter plot.
 
+The covariance and standard deviations above divide by $N$, which is the population version. R's `cov()` and `sd()` divide by $n-1$ instead, for a reason @sec-3estsd explains. Dividing by $n-1$ makes the covariance $n/(n-1)$ times larger. It makes each standard deviation $\sqrt{n/(n-1)}$ times larger, so the product of the two standard deviations is also $n/(n-1)$ times larger. Pearson's $r$ divides the covariance by that product, so the factor cancels and $r$ comes out identical either way:
+
+$$\frac{\frac{n}{n-1}\,\text{cov}(X,Y)}{\sqrt{\frac{n}{n-1}}\,\text{SD}_X \cdot \sqrt{\frac{n}{n-1}}\,\text{SD}_Y} = \frac{\cancel{\frac{n}{n-1}}\,\text{cov}(X,Y)}{\cancel{\frac{n}{n-1}}\,\text{SD}_X \, \text{SD}_Y} = \frac{\text{cov}(X,Y)}{\text{SD}_X \, \text{SD}_Y}$$
+
+If you compute the covariance itself in R, though, expect a number 10/9 times the one in the covariance table, about 11% larger, because that table has $n = 10$.
+
 @tbl-2sum-chain sets the three steps that built the standard deviation beside the three steps that built Pearson's $r$.
 
-|  | One variable | Two variables |
-|---------|-------------------------|--------------------------|
-| Sum | Sum of squares, $SS = \sum (x_i - \bar{x})^2$ | Sum of products, $\sum (x_i - \bar{x})(y_i - \bar{y})$ |
-| Divide by $N$ | Variance, $SS/N$ | Covariance, $\text{cov}(X,Y)$ |
-| Rescale | Standard deviation, $\text{SD}_X = \sqrt{\text{variance}}$ | Pearson's $r = \text{cov}(X,Y)/(\text{SD}_X \, \text{SD}_Y)$ |
+|  | One variable | Two variables | Why this step |
+|---------|-------------------|--------------------|-------------------|
+| Sum | Sum of squares, ${SS = \sum (x_i - \bar{x})^2}$ | Sum of products, ${\sum (x_i - \bar{x})(y_i - \bar{y})}$ | Combines all the deviations into one total. |
+| Divide by $N$ | Variance, $SS/N$ | Covariance, $\text{cov}(X,Y)$ | The size of a total depends on how many data points went into it. |
+| Rescale | Standard deviation, ${\text{SD}_X = \sqrt{\text{variance}}}$ | Pearson's $r = \text{cov}(X,Y)/(\text{SD}_X \, \text{SD}_Y)$ | Variance is in squared units, and the size of a covariance depends on the units of both variables. |
 
-: The same three steps build the standard deviation from one variable and Pearson's $r$ from two. {#tbl-2sum-chain}
+: The same three steps build the standard deviation from one variable and Pearson's $r$ from two. {#tbl-2sum-chain tbl-colwidths="[13,27,31,29]"}
+
+The two columns are also connected. If you compute the covariance of $X$ with itself, each product $(x_i - \bar{x})(x_i - \bar{x})$ is a squared deviation, so the result is the variance of $X$.
 
 ::: {.callout-note title="Note: The formulas for $r$ are equivalent"}
 You'll see several algebraically equivalent formulas for Pearson's $r$, some easier for hand calculation, others more compact. They all produce the same result. In practice, you'll compute $r$ with software, so this chapter focuses on what $r$ means and how to interpret it. Working through one example by hand shows where $r$ comes from.
@@ -702,6 +707,8 @@ knitr::kable(data.frame(format(size_summary$sample_size, big.mark = ","),
 
 Each histogram contains 1,000 values of $r$, one per run of the game at that sample size, and @tbl-2corrandN summarizes each one. With $n = 10$, the correlations spread across nearly the whole range from $-1$ to $1$, and `r pct(size_row(10)$share_half)` of the runs gave $r$ above 0.5 or below $-0.5$. With $n = 50$ or $n = 100$, the spread narrows, but `r pct(size_row(50)$share_02)` and `r pct(size_row(100)$share_02)` of the runs still gave $r$ at or beyond $\pm 0.2$. With $n = 1{,}000$, the largest $\lvert r \rvert$ in 1,000 runs was `r sprintf("%.2f", size_row(1000)$max_r)`. Larger samples shrink the range of correlations that chance alone produces, so a large $r$ from a large sample is much harder to attribute to chance.
 
+Always report $n$ with $r$. A reader who sees only $r = 0.3$ cannot tell whether it came from 8 observations or 800, and the two deserve different amounts of trust.
+
 A correlation can be outside the chance window and still be weak. Suppose a monitoring dataset with 1,000 observations gives $r = 0.15$. That value is beyond anything chance produced in our 1,000 runs at that sample size, but the points would still scatter widely around the line. Whether a correlation is larger than chance would produce and whether it is large enough to act on are two separate questions.
 
 **Reading someone else's result.** Suppose a report finds $r = 0.5$ between road density and amphibian decline at 10 ponds. In @tbl-2corrandN, `r pct(size_row(10)$share_half)` of the runs with $n = 10$ gave an $r$ beyond $\pm 0.5$ with no relationship built in, so chance is a plausible explanation for the report's result. The result does not show that roads have no effect, either, because 10 ponds are too few to tell. If the same $r = 0.5$ came from 100 ponds, chance would be a poor explanation, since the largest $\lvert r \rvert$ in 1,000 runs at that size was `r sprintf("%.2f", size_row(100)$max_r)`. Even then, the correlation would not show that roads cause the decline, because ponds near more roads can differ in other ways, such as having less forest around them.
@@ -731,9 +738,9 @@ knitr::include_graphics(path="imgs/gifs/corRealgif-1.gif")
 
 With $n=10$, the regression line jumps around and occasionally even points downward, despite the underlying positive relationship. As the sample size grows, the line becomes more stable and consistently reflects the true positive slope. Sampling variability, the chance differences from one sample to the next (@sec-probability), still moves the line from frame to frame, but with larger samples the true correlation of `r true_r` is much easier to detect.
 
-Samples of 10 also miss in the other direction, giving an $r$ well above the true value. If only the striking results get reported, small studies will make the relationship look stronger than it is.
-
 Because we usually only have one sample, we can never know for certain whether our sample's line is close to the true slope or is like one of the $n = 10$ frames where the line points downward. The best protection is to collect more data.
+
+A sample of 10 can also give an $r$ well above the true correlation of `r true_r`. If only the striking results get reported, small studies will make the relationship look stronger than it is.
 
 ### Nonlinearity: when $r$ misses real relationships
 
@@ -863,7 +870,9 @@ Rounded to two decimals, all four datasets have the same mean and variance for $
 
 ### Causal directionality
 
-The **causal directionality problem** arises when $X$ and $Y$ are causally linked but no outside knowledge, such as the physics of the system or which variable came first, settles the direction. Without that knowledge, $r$ alone cannot tell you whether $X$ causes $Y$, $Y$ causes $X$, or both. For example, people who exercise more tend to report better moods. Exercise could improve mood, a better mood could make people more likely to exercise, or both could be true.
+The **causal directionality problem** arises when $X$ and $Y$ are causally linked but no outside knowledge, such as the physics of the system or which variable came first, settles the direction. Without that knowledge, $r$ alone cannot tell you whether $X$ causes $Y$, $Y$ causes $X$, or both. The formula shows why. Swapping $X$ and $Y$ leaves the covariance and the product of the standard deviations unchanged, so $r$ is the same whichever variable we call $X$. If you hit a ping-pong ball harder, it goes farther, and we know from physics which variable is the cause. But $r$ for swing strength and distance equals $r$ for distance and swing strength.
+
+Often we have no such outside knowledge. For example, people who exercise more tend to report better moods. Exercise could improve mood, a better mood could make people more likely to exercise, or both could be true.
 
 ### Confounding variables {#sec-2confound}
 
@@ -898,17 +907,20 @@ ggplot() +
   theme_void()
 ```
 
+**Checking a possible confounder.** A confounder has to affect both variables, so check each arrow in @fig-2confound. Age makes feet bigger, and age improves reading, so age is a confounder for shoe size and reading. If you can explain only one of the two arrows, you haven't shown that the variable is a confounder. "Correlation does not imply causation" is a general warning. A reader learns more if you say which variable might be responsible and how it affects both.
+
 The chocolate survey has the same weakness. We asked the first 100 people we met how much chocolate they had, and we did not set the amount ourselves. People with higher incomes might have more chocolate and also be happier for other reasons. We know that chocolate raises happiness in these data only because we invented the numbers that way. In a real survey, the same $r$ could come from income.
 
-There are three ways to deal with a confounder you have measured, set out in @tbl-2confound-remedies. **Comparing within subgroups**, also called **stratifying**, splits the data into groups that share the same, or a similar, value of the confounder and checks whether the relationship still holds inside each one. If the relationship between shoe size and reading disappears within each age group, age was producing it. **Matching** applies the same idea to a comparison between two groups, pairing each unit in one group with a unit in the other that has a similar value of the confounder.
+There are four ways to deal with a confounder you have measured, set out in @tbl-2confound-remedies. **Comparing within subgroups**, also called **stratifying**, splits the data into groups that share the same, or a similar, value of the confounder and checks whether the relationship still holds inside each one. If the relationship between shoe size and reading disappears within each age group, age was producing it. **Matching** applies the same idea to a comparison between two groups, pairing each unit in one group with a unit in the other that has a similar value of the confounder.
 
 | Strategy | What it means | In the school example |
 |--------|------------------------------|----------------------|
 | Control for it statistically | Include the confounder in the model as an extra variable, called a covariate, so its effect is separated from the relationship you care about. @sec-ancova does this with ANCOVA. | Include age in the model, so shoe size is compared with reading ability among children of the same age. |
 | Compare within subgroups (stratify) | Check the relationship separately within each group of similar confounder values. | Compare shoe size and reading ability only among children of the same age. |
 | Match | Pair units across the two groups by their value of the confounder. | Pair each child with big feet with a child of the same age who has smaller feet, and compare how well the two read. |
+| Restrict | Study only one level of the confounder, so it cannot vary along with the other two variables. The result then applies only to that level. | Study only second graders, so age barely varies. |
 
-: Three ways to deal with a measured confounder. {#tbl-2confound-remedies}
+: Four ways to deal with a measured confounder. {#tbl-2confound-remedies}
 
 @tbl-2direction-confound sets the two problems side by side.
 
