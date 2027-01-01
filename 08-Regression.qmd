@@ -258,7 +258,7 @@ We reject $H_0$ and conclude that stream temperature is linearly related to diss
 
 The last two columns of the coefficient table give the 95% confidence interval for the slope, 95% CI [`r sprintf("%.2f", fit_tidy$conf.low[2])`, `r sprintf("%.2f", fit_tidy$conf.high[2])`] mg/L per °C. Because this interval does not contain 0, it agrees with the hypothesis test.
 
-The two always agree, as they did for $z$ in @sec-4routes and for $t$ in @sec-6onesample: the 95% interval leaves out 0 exactly when the two-tailed test rejects $H_0$ at $\alpha = 0.05$.
+The interval is the estimate plus or minus $t_{crit}$ standard errors, $b_1 \pm t_{crit} \times SE(b_1)$, with $t_{crit} = `r sprintf("%.2f", qt(.975, nrow(stream_df) - 2))`$ at $df = `r nrow(stream_df) - 2`$. The test rejects $H_0$ when $b_1$ is more than $t_{crit}$ standard errors from 0. So the 95% interval leaves out 0 exactly when the two-tailed test rejects $H_0$ at $\alpha = 0.05$, as it did for $z$ in @sec-4routes and for $t$ in @sec-6onesample.
 
 The interval also contains $\beta_1 = -0.28$, the true slope we built into the data. A 95% interval catches the true value in about 95% of samples, and this sample is one of them.
 
@@ -266,7 +266,7 @@ The interval also contains $\beta_1 = -0.28$, the true slope we built into the d
 
 ## Partitioning variation: regression as ANOVA {#sec-8partition}
 
-Besides testing the slope, we want to know how much of the variation in DO the line explains. To find out, we split the total variation into a piece the model explains and a piece it leaves over.
+Besides testing the slope, we want to know how much of the variation in DO the line explains. To find out, we split the total variation into a piece the model explains and a piece it leaves over. Splitting variation into pieces is called **analysis of variance (ANOVA)**.
 
 @fig-8regpartition shows the three pieces for the stream data. Each site's distance from mean DO (gray, left panel) splits into two pieces, the distance from the mean to the line (middle), which the line explains, and the distance from the line to the point (right), the residual.
 
@@ -325,9 +325,9 @@ $$R^2 = \frac{SS_\text{Regression}}{SS_\text{Total}} = \frac{`r sprintf("%.2f", 
 
 An $R^2$ of 0 means the line predicts no better than the mean does, and an $R^2$ of 1 means every point is on the line. For simple regression with one predictor, $R^2$ is also Pearson's $r$ from @sec-2pearson, squared: $(`r sprintf("%.3f", cor(stream_df$stream_temp, stream_df$DO))`)^2 = `r sprintf("%.3f", cor(stream_df$stream_temp, stream_df$DO)^2)`$.
 
-**The regression ANOVA table.** $R^2$ says how much of the variation the line explains. To ask whether the line explains more than chance alone would, we compare the explained variation with the leftover variation. The two sums of squares can't be compared directly, because a sum of squares gets larger as more pieces go into it. So we divide each one by its degrees of freedom. A sum of squares divided by its degrees of freedom is a **mean square** ($MS$).
+**The regression ANOVA table.** $R^2$ says how much of the variation the line explains. To ask whether the line explains more than chance alone would, we compare the explained variation with the leftover variation. The two sums of squares can't be compared directly. Each one adds up 30 squared distances, but they have different degrees of freedom, the number of values that are free to vary (@sec-6df). A sum of squares tends to be larger when it has more degrees of freedom, so we divide each one by its degrees of freedom. A sum of squares divided by its degrees of freedom is a **mean square** ($MS$).
 
-The regression row uses 1 degree of freedom, for the slope. The residual row uses $n-2 = `r nrow(stream_df) - 2`$, since the line estimated two things, an intercept and a slope.
+$SS_\text{Regression}$ has 1 degree of freedom. Every fitted line passes through the point at mean temperature and mean DO, so once the slope is known, all 30 distances from the mean to the line are determined. $SS_\text{Residual}$ has $n-2 = `r nrow(stream_df) - 2`$ degrees of freedom, because the line estimated two things, an intercept and a slope.
 
 $$MS_\text{Regression} = \frac{SS_\text{Regression}}{1} = \frac{`r sprintf("%.2f", ss_reg)`}{1} = `r sprintf("%.2f", ss_reg)`$$
 
@@ -337,7 +337,9 @@ $MS_\text{Regression}$ measures the variation the line explains, and $MS_\text{R
 
 $$F = \frac{MS_\text{Regression}}{MS_\text{Residual}} = \frac{`r sprintf("%.2f", ss_reg)`}{`r sprintf("%.3f", ss_res / (nrow(stream_df) - 2))`} = `r sprintf("%.2f", fit_glance$statistic)`$$
 
-If temperature and DO were unrelated in the population, $F$ would tend to be near 1. Here it is about `r round(fit_glance$statistic)`, so the line explains far more variation than chance alone would. R puts all of these numbers in one table, called an ANOVA table (ANOVA stands for analysis of variance).
+If temperature and DO were unrelated in the population, $MS_\text{Regression}$ and $MS_\text{Residual}$ would both estimate the same thing, the variance of the scatter around the line, so $F$ would tend to be near 1 (@sec-9fnull shows this with a simulation). Here it is about `r round(fit_glance$statistic)`, so the line explains far more variation than chance alone would.
+
+R puts the degrees of freedom, sums of squares, mean squares and $F$ in one table, called an ANOVA table. In @tbl-8anova, the `stream_temp` row is the regression row, named for the predictor, and the `Residuals` row is the variation left around the line. R leaves out the total.
 
 ```{r}
 #| echo: true
@@ -489,8 +491,6 @@ ggplot(outbreak_df, aes(days, cases)) +
 
 A straight line fit to these 14 days gives $R^2 = `r sprintf("%.2f", outbreak_tidy$r.squared)`$ and $p `r fmt_p_eq(outbreak_tidy$p.value)`$, which is very high for a single predictor in a field system, and significant. Neither number alone suggests a problem, but the plot does. The fitted line starts at about -40 cases on day 1, and a count of cases can't be negative.
 
-Daily counts can also strain the independence assumption. Fitting a line to daily counts is common, but in real monitoring data, counts on neighboring days tend to be alike. Then 14 days hold less information than 14 independent observations would, and the $p$-value can come out too small.
-
 **Check the residuals.** @fig-8outbreakresid shows the residuals-versus-fitted plot for the outbreak model.
 
 ```{r}
@@ -523,6 +523,8 @@ Fixes typically include:
 -   a different model (often adding an $x^2$ term, which lets the fitted line bend)
 -   a transformation, re-expressing a variable on a different scale so a straight line fits it (log-transforming a variable that grows multiplicatively, like the outbreak data above, is the most common case)
 -   or a nonlinear model entirely, beyond what this course covers
+
+Independence is a separate concern for these data. In real monitoring data, counts on neighboring days tend to be alike, so 14 days contain less information than 14 independent observations would, and the $p$-value can come out too small.
 
 ### Checking normality {#sec-8normality}
 
