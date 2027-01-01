@@ -63,6 +63,8 @@ Imagine a soccer game between Arsenal and West Ham. You say Arsenal has an 80% c
 
 All three interpretations follow the same rules, so the math works the same whichever one you hold. The **frequentist** view defines probability as the long-run proportion of times an event would occur if the process were repeated many times. This is interpretation 1 above, and it is the view this course uses.
 
+A long-run proportion is always a proportion *of* something. Take a forecast with a 30% chance of rain. People read the number as 30% of the day, 30% of the area, or 30% of days that start out like this one. Only the last is a long-run proportion over repeats. Whenever you see a probability, ask what set of cases it is a proportion of. Conditional probability, later in this chapter, works by changing that set.
+
 ## Basic probability theory
 
 The core idea of probability theory is the probability distribution. @sec-1distribution used *distribution* for the pattern of values in a dataset. A probability distribution assigns probabilities to all the outcomes a process can produce, and the Probability distributions section below defines it formally.
@@ -104,7 +106,7 @@ $$P(A) = P(\text{vanilla}) + P(\text{strawberry}) = 0.3 + 0.2 = 0.5$$
 
 The **expected value** of a probability distribution is its mean, the long-run average of the outcomes if the random process were repeated forever. The outcomes have to be numbers. The ice cream distribution has no expected value, because flavor is a nominal variable and there is no average of chocolate, vanilla and strawberry. The examples below use dice instead.
 
-A **random variable** is any quantity whose value is not settled in advance, such as the face a die will show or the number of rainy days next month. A random variable is discrete when its possible values are separate and countable, such as the faces of a die (see Probability distributions, below). For a discrete random variable $X$ with outcomes $x_i$ and probabilities $P(X=x_i)$, the expected value is a probability-weighted average:
+A **random variable** is any quantity whose value is not settled in advance, such as the face a die will show or the number of rainy days next month. "Random" does not mean "equally likely." If a coin is weighted to come up heads 90% of the time, the result of the next flip is still a random variable, because it is not settled in advance. A random variable is discrete when its possible values are separate and countable, such as the faces of a die (see Probability distributions, below). For a discrete random variable $X$ with outcomes $x_i$ and probabilities $P(X=x_i)$, the expected value is a probability-weighted average:
 
 $$\mu = E[X] = \sum_i x_i \, P(X=x_i)$$
 
@@ -172,6 +174,8 @@ $$P(\text{both}) = P(\text{first}) \times P(\text{second})$$
 
 Two coin flips are independent. A head on the first flip does not change the probability of a head on the second. Two soil samples taken a meter apart usually are *not*, because nearby soil tends to be alike, so knowing one sample's nitrogen content tells you something about its neighbor's.
 
+To check for independence, compare the conditional probability with the plain one. In the stream example, $P(\text{exceed} \mid \text{heavy rain}) = 0.60$ and $P(\text{exceed}) = 0.20$. Knowing that it rained changes the probability, so the two events are not independent. Multiplying $0.10 \times 0.20 = 0.02$ would give the wrong answer for the probability of both. The correct calculation uses the conditional probability, $0.10 \times 0.60 = 0.06$.
+
 Every test in this book requires independent observations. @sec-6assumptions states this assumption once, and later chapters refer back to it.
 
 Independence also gives a result used in @sec-9multiplet. Run $m$ independent tests, each with a 5% chance of a false positive, a test result that signals an effect when there is none (@sec-5errors calls this a Type I error). By the multiplication rule applied $m$ times, the chance that none of them gives a false positive is $(1-0.05)^m$, so the chance of at least one false positive is $1-(1-0.05)^m$. For 5 and 10 tests:
@@ -200,7 +204,20 @@ The binomial distribution models the number of "successes" in a fixed number of 
 - The size parameter $n$ is the number of trials.
 - The random variable $X$ is the number of successes observed in those $n$ trials.
 
-We write this as:
+A count follows a binomial distribution only when the four conditions in @tbl-3binom-conditions hold.
+
+| Condition | What it means |
+|:--------------------------|:------------------------------------------------|
+| Two outcomes per trial | Each trial is a success or a failure, coded 1 or 0. |
+| Fixed number of trials | $n$ is set before you start. |
+| Same probability every time | $\theta$ has the same value on every trial. |
+| Independent trials | One trial's result does not change the probability on the next (@sec-3independence). |
+
+: The four conditions a binomial distribution needs. {#tbl-3binom-conditions}
+
+$X$ is the total of those 1s and 0s. One plot surveyed for a species is a trial, and the number of plots out of $n$ where the species is present is $X$.
+
+We write the distribution of $X$ as:
 
 $X \sim \text{Binomial}(n, \theta)$
 
@@ -325,7 +342,7 @@ ggplot(pdf, aes(x, d)) +
   labs(x = "Value (x)", y = "Probability density")
 ```
 
-**Two common questions**
+**Three common questions**
 
 1.  Probability of being below a value, e.g. $P(X \leq 1.64)$ for $X \sim \text{Normal}(0,1)$
 
@@ -346,6 +363,20 @@ qnorm(p = 0.975, mean = 0, sd = 1)
 ```
 
 The 97.5th percentile of the standard normal is 1.96, so 2.5% of the area is above 1.96 and another 2.5% is below $-1.96$. This 1.96 is the cutoff the 95% confidence interval uses at the end of this chapter.
+
+3.  Probability of falling between two values, e.g. $P(-1 \le X \le 1)$:
+
+```{r, echo=TRUE}
+pnorm(1) - pnorm(-1)
+```
+
+`pnorm(1)` is all the area below 1, and `pnorm(-1)` is all the area below $-1$. Subtracting leaves the area between them, the shaded region in @fig-3normal-area.
+
+The two functions run in opposite directions. Give `pnorm()` a value and it returns an area. Give `qnorm()` an area and it returns a value. Both accept any mean and standard deviation, so you can stay in the original units. For daily highs with $\mu = 25$ °C and $\sigma = 4$ °C, the probability of a high of at least 30 °C is:
+
+```{r, echo=TRUE}
+pnorm(30, mean = 25, sd = 4, lower.tail = FALSE)
+```
 
 ### What's probability density?
 
@@ -605,6 +636,42 @@ Three distributions come up in this section, and they are easy to confuse:
 
 A bigger sample makes the second row look more like the first (@fig-3coffeeDist). It does not make your data look normal. A sample of 500 household electricity bills is still right-skewed, because the population of bills is. The central limit theorem, defined later in this chapter, is a statement about the third row only.
 
+@fig-3threedists draws the three rows for a right-skewed population of simulated bike-share trip lengths. A larger sample would make panel (b) look more like panel (a). Only panel (c) is close to normal.
+
+```{r}
+#| label: fig-3threedists
+#| fig-cap: "Three distributions for simulated bike-share trip lengths. (a) The population, right-skewed. (b) One sample of 50 trips, still right-skewed. (c) The means of 10,000 samples of 50 trips each, close to normal and much narrower. All three panels use the same x-axis."
+#| fig-alt: "Three stacked panels sharing an x-axis from 0 to 80 minutes. The top panel is a right-skewed orange curve peaking near 10 minutes with a long tail to the right. The middle panel is a gray histogram of 50 trips with the same right-skewed shape. The bottom panel is a narrow, symmetric green histogram of sample means centered on 20 minutes."
+#| fig-height: 5.5
+
+# Own seed, restored afterwards, so the chapter's other random draws are unchanged
+old_rng <- .Random.seed
+set.seed(538)
+trip_shape <- 2; trip_rate <- 0.1   # gamma: mean 20 min, SD about 14
+one_sample <- rgamma(50, trip_shape, trip_rate)
+trip_means <- replicate(10000, mean(rgamma(50, trip_shape, trip_rate)))
+assign(".Random.seed", old_rng, envir = globalenv())
+
+panels <- c("(a) Population of trips", "(b) One sample, n = 50",
+            "(c) Means of 10,000 samples, each n = 50")
+xs <- seq(0, 80, by = 0.2)
+ggplot() +
+  geom_line(data = data.frame(x = xs, y = dgamma(xs, trip_shape, trip_rate),
+                              p = factor(panels[1], levels = panels)),
+            aes(x, y), color = "orange", linewidth = 1.1) +
+  geom_histogram(data = data.frame(x = one_sample, p = factor(panels[2], levels = panels)),
+                 aes(x, y = after_stat(density)), binwidth = 5, boundary = 0,
+                 fill = "grey60", color = "white") +
+  geom_histogram(data = data.frame(x = trip_means, p = factor(panels[3], levels = panels)),
+                 aes(x, y = after_stat(density)), binwidth = 1, boundary = 0,
+                 fill = "limegreen", color = "white") +
+  facet_wrap(~ p, ncol = 1, scales = "free_y") +
+  coord_cartesian(xlim = c(0, 80)) +
+  scale_y_continuous(breaks = NULL, expand = expansion(mult = c(0, 0.08))) +
+  labs(x = "Trip length, or mean trip length in panel (c) (minutes)", y = "How common") +
+  theme(strip.text = element_text(hjust = 0, face = "bold"))
+```
+
 ### Building a sampling distribution step by step
 
 We can build a sampling distribution in four steps:
@@ -774,7 +841,27 @@ $$SE_{\bar{x}} = \frac{\sigma}{\sqrt{n}}$$
 
 This is the standard error when $\sigma$ is known. Usually it is not, and then the same standard error is estimated by $s/\sqrt{n}$, as the end of this chapter shows. Both are written $SE_{\bar{x}}$, so each time you compute one, note which SD went into it.
 
-Neither fact needs the central limit theorem. Both come from how averages of independent values behave, and both hold even at $n = 2$. The second fact is why the pile of means in @fig-3samplingmean narrows. Its spread is $\sigma/\sqrt{n}$, and $\sqrt{n}$ grows with $n$. The law of large numbers is about where one sample's mean heads as $n$ grows, and the central limit theorem is about the shape of the pile.
+A real study collects one sample. A sample of 40 measurements puts 40 values in the histogram of the data and only one value, its mean, in the pile of sample means. We can still work out how wide the pile would be, because the formula needs only the population's standard deviation, or $s$ as an estimate of it, and $n$. We do not have to draw the other samples.
+
+::: {.callout-caution title="Warning: Don't misread the standard error"}
+**The standard error is the standard deviation of the sampling distribution of $\bar{x}$.** @tbl-3se-not lists five related ideas and what each one describes.
+
+| Description | What it describes |
+|:-----------------------------------------|:------------------------------------------------------|
+| $\sigma/\sqrt{n}$ | How to compute the standard error |
+| The mean of many sample means | The center of the pile of means |
+| How far one $\bar{x}$ is from $\mu$ | The sampling error of one sample |
+| The spread of the data | $s$, which does not shrink as $n$ grows |
+| The range of plausible values for $\mu$ | The confidence interval, which is built from the standard error |
+
+: What the standard error is not. {#tbl-3se-not}
+:::
+
+Neither of those two facts, the center at $\mu$ and the spread of $\sigma/\sqrt{n}$, needs the central limit theorem. Both come from how averages of independent values behave, and both hold even at $n = 2$. The second fact is why the pile of means in @fig-3samplingmean narrows. Its spread is $\sigma/\sqrt{n}$, and $\sqrt{n}$ grows with $n$.
+
+The reason is that high and low values offset each other when you average them. A single bike-share trip can be very long. The mean of 50 trips mixes long trips with short ones, so it rarely lands as far out as a single long trip can. With more trips in each mean there is more offsetting, and the pile gets narrower.
+
+The law of large numbers is about where one sample's mean heads as $n$ grows, and the central limit theorem is about the shape of the pile.
 
 The law of large numbers follows from the standard error. Because $\sigma/\sqrt{n}$ shrinks toward zero as $n$ grows, a single sample's $\bar{x}$ becomes very likely to be close to $\mu$. The formal argument uses [Chebyshev's inequality](https://en.wikipedia.org/wiki/Law_of_large_numbers#Proof_using_Chebyshev%27s_inequality_assuming_finite_variance), but this is the idea we need.
 
@@ -793,6 +880,35 @@ The formula also shows how sample size controls the precision of $\bar{x}$, mean
 $$SE_{2n} = \frac{SE_n}{\sqrt{2}} = \frac{SE_n}{1.41} = 0.71 \times SE_n,$$
 
 a cut of about 30%. Each further increase in sample size gives a smaller gain in precision. In @fig-3samplingmean, going from $n = 2$ to $n = 8$, six more observations, cuts the SE from 0.71 to 0.35. Going from $n = 32$ to $n = 128$, 96 more observations, cuts it from 0.18 to 0.09.
+
+**A small standard error does not mean the estimate is right.** Suppose all sites in a region average 50, the easy-to-reach sites average 40, and $\sigma = 15$ in both. Method A samples 200 easy-to-reach sites, with a standard error of $15/\sqrt{200} = 1.06$. Method B samples 20 sites at random from the whole region, with a standard error of $15/\sqrt{20} = 3.35$. @fig-3biasvsn draws both sampling distributions. Method A gives means packed tightly around 40. Method B gives means that vary more, and they are centered on 50. In a real study you would not know that the easy sites average 40. You could not rule it out, though, and a larger sample would not fix it.
+
+```{r}
+#| label: fig-3biasvsn
+#| fig-cap: "Sampling distributions of the mean for two methods. Method A (200 easy-to-reach sites) is precise but centered on the wrong value. Method B (20 random sites) varies more but is centered on the true mean of all sites, 50 (dashed line)."
+#| fig-alt: "Two bell curves on one axis of sample means. A tall, narrow brown curve for method A is centered at 40. A low, wide dark blue curve for method B is centered at 50, where a vertical dashed line marks the true mean of all sites. The two curves barely overlap."
+#| fig-height: 3.2
+
+bx <- seq(33, 62, by = 0.05)
+bias_df <- rbind(
+  data.frame(x = bx, y = dnorm(bx, 40, 15 / sqrt(200)), method = "A"),
+  data.frame(x = bx, y = dnorm(bx, 50, 15 / sqrt(20)),  method = "B")
+)
+ggplot(bias_df, aes(x, y, color = method)) +
+  geom_vline(xintercept = 50, linetype = "dashed", color = "grey40") +
+  geom_line(linewidth = 1.1) +
+  annotate("text", x = 42, y = 0.33, label = "A: 200 easy-\nto-reach sites", hjust = 0,
+           lineheight = 0.95,
+           size = 3.8, color = "#8C510A", fontface = "bold") +
+  annotate("text", x = 54, y = 0.10, label = "B: 20 random sites", hjust = 0,
+           size = 3.8, color = "#10377f", fontface = "bold") +
+  annotate("text", x = 50.4, y = 0.24, label = "true mean of all sites", hjust = 0,
+           size = 3.5, color = "grey30") +
+  scale_color_manual(values = c(A = "#8C510A", B = "#10377f"), guide = "none") +
+  scale_x_continuous(breaks = seq(35, 60, 5)) +
+  scale_y_continuous(breaks = NULL, expand = expansion(mult = c(0, 0.08))) +
+  labs(x = "Sample mean", y = "How common")
+```
 
 ## The central limit theorem {#sec-3clt}
 
@@ -1445,6 +1561,18 @@ n = 100: \quad SE &= 15/\sqrt{100} = 1.5, \quad \bar{x} \pm 1.96 \times 1.5 = \b
 \end{aligned}$$
 
 Four times as many observations make the interval half as wide, because the standard error falls with the square root of $n$. Halving the width again would take 400 observations. Precision gets expensive, so it helps to decide how narrow an interval you need before you collect the data.
+
+**The interval covers sampling error only.** @tbl-3error-bias sets sampling error beside bias.
+
+| | Sampling error | Bias |
+|:---------------------------|:----------------------------|:----------------------------|
+| Where it comes from | Chance: which units happened to be sampled | The method: who or what the sample can reach |
+| Included in the interval? | Yes | No |
+| Does a larger $n$ shrink it? | Yes | No |
+
+: Sampling error and bias in a confidence interval. {#tbl-3error-bias}
+
+A poll of 10,000 people has a narrow interval. If the people who answer differ from the people who do not, the interval can be narrow and centered on the wrong value.
 
 ## Chapter Summary
 
