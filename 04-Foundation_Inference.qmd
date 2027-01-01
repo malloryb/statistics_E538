@@ -193,6 +193,40 @@ Most replications produced a difference near zero, so the tallest bar is the one
 
 We can use this window to evaluate any observed difference. If a study found a difference of 1 infected bat between two groups, that falls well inside the range of differences chance produced, because `r round(100 * mean(round(abs(differences), 1) >= 1))`% of the 10,000 replications produced a difference at least that large. If the study found a difference of 6 bats, that would fall outside the window. Chance never produced a difference that large in 10,000 replications. When an observed result almost never happens by chance, we have grounds to conclude that *something other than chance* produced it.
 
+**The window narrows with more caves.** The window above is for 5 caves per group. @fig-4window-n draws it again beside the windows for 20 and 100 caves per group, with everything else the same.
+
+```{r}
+#| label: fig-4window-n
+#| fig-cap: "Chance windows for the bat study with 5, 20 and 100 caves per group. Each cave still has 20 bats and a 40% infection rate. Darker curves have more caves. The dashed lines mark a difference of 1 bat in either direction."
+#| fig-alt: "Three bell-shaped curves on one axis, all centered at a difference of zero. The curve for 5 caves per group is low and wide and reaches past plus and minus 3. The curve for 20 is narrower, and the curve for 100 is tall and very narrow, almost entirely between the dashed lines at minus 1 and plus 1."
+#| fig-height: 3.6
+
+# Exact chance distribution of a difference between two means of k binomial(20, 0.4) counts
+window_exact <- function(k) {
+  p <- dbinom(0:(20 * k), 20 * k, 0.4)
+  prob <- convolve(p, p, type = "open")
+  data.frame(k = k, diff = (-(20 * k):(20 * k)) / k, prob = pmax(prob, 0))
+}
+windows_df <- do.call(rbind, lapply(c(5, 20, 100), window_exact))
+window_share <- function(n) with(windows_df[windows_df$k == n, ], sum(prob[abs(diff) >= 1 - 1e-9]))
+
+label_df <- data.frame(k = c(5, 20, 100), x = c(1.75, 1.15, 1.15), y = c(0.17, 0.40, 0.85),
+                       label = paste(c(5, 20, 100), "caves per group"))
+
+ggplot(windows_df, aes(x = diff, y = prob * k)) +
+  geom_line(aes(colour = factor(k)), linewidth = 1.1) +
+  # blue = chance alone, as in the rest of the chapter; darker = more caves
+  scale_colour_manual(values = c("5" = "#5A9BF6", "20" = "#0000FF", "100" = "#00004D"), guide = "none") +
+  geom_vline(xintercept = c(-1, 1), linetype = "dashed") +
+  annotate("segment", x = c(0.64, 0.33), xend = 1.1, y = c(0.40, 0.85), colour = "grey50", linewidth = 0.4) +
+  geom_text(data = label_df, aes(x = x, y = y, label = label), hjust = 0, size = 4) +
+  coord_cartesian(xlim = c(-5, 5)) +
+  labs(x = "Difference in mean count (A - B)", y = NULL) +
+  theme(axis.text.y = element_blank(), axis.ticks.y = element_blank())
+```
+
+With 5 caves per group, a difference of at least 1 bat is ordinary. Chance alone produces one in `r round(100 * window_share(5))`% of studies. With 20 caves per group it does so in `r round(100 * window_share(20))`%, and with 100 caves per group in only `r round(100 * window_share(100), 1)`%. The difference is the same size in all three studies, and it is much stronger evidence of a real effect in the largest one. @sec-2spurious showed the same narrowing for correlations.
+
 ::: {.callout-note title="Note: Which direction?"}
 **Still probability, model → data.** The chance window starts from a world we chose, every cave at the same infection rate, and shows the differences that world produces. The 1-bat and 6-bat results above are hypothetical, used to show what the window can tell us. No real study's data have entered yet.
 :::
