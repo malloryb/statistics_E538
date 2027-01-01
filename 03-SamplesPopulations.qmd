@@ -9,6 +9,9 @@ source("global_stuff.R")
 library(tibble)
 library(ggplot2)
 set.seed(538)
+# R output shown in this chapter: 4 digits, in the same box as the code
+options(digits = 4)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 ```{bash, eval=FALSE}
@@ -23,7 +26,7 @@ quarto render 03-SamplesPopulations.qmd --to html --lua-filter ./section_lengths
 
 ## From description to inference
 
-@sec-describing-data covered study design and describing a single variable with graphs and averages, and @sec-correlation described the relationship between two variables with correlation and a best-fit line. Statistics also lets us do **inference**. Inference uses data from a sample to draw conclusions about the broader population the sample came from. Inference relies on two foundations: probability theory and the behavior of samples from distributions. This chapter covers probability rules and distributions first, then how samples behave: the law of large numbers, the sampling distribution of the mean and its standard error, and the central limit theorem. It ends with $z$-scores, estimating a population's standard deviation, and the confidence interval.
+@sec-describing-data and @sec-correlation described data you already have. The rest of this course is about **inference**, which uses data from a sample to draw conclusions about the population the sample came from. A different sample would have given a somewhat different answer, and probability describes how much answers vary from sample to sample. This chapter starts with probability, uses it to describe how samples behave, and ends with a first inference, the confidence interval.
 
 ## Probability vs. statistics
 
@@ -31,17 +34,17 @@ Probability and statistics reason in opposite directions between a model and dat
 
 **Probability** starts with a known model of the world and asks what kinds of data are likely. A model here is a description of the process that produces the data, such as a fair coin or a well-shuffled deck.
 
-- Example: What is the chance of flipping 10 heads in a row with a fair coin?
-- Example: What is the chance of drawing five hearts from a shuffled deck?
+- Example: What is the chance of flipping 10 heads in a row with a fair coin? The model is a coin that lands heads with probability 0.5 on every flip.
+- Example: What is the chance of drawing five hearts in a row from a shuffled deck? The model is a deck of 52 cards, 13 of them hearts, with every order equally likely.
 
-Here, the model is known. Data are imagined.
+In both examples the model is known, and no data have been collected yet.
 
 **Statistics** starts with data and asks: what model of the world generated these data?
 
-- Example: If a coin comes up heads 10 times in a row, is it fair?
-- Example: If five cards in a row are hearts, was the deck shuffled?
+- Example: A coin comes up heads 10 times in a row. Is it fair? The data are the 10 heads. The unknown part of the model is the coin's probability of heads.
+- Example: Five cards in a row are hearts. Was the deck shuffled? The data are the five cards. The unknown part of the model is whether every order was equally likely.
 
-Here, the data are known. The model is what we want to learn about.
+In both examples the data are known, and the model is what we want to learn about.
 
 ::: {.callout-note title="Note: Which direction?"}
 Probability goes model → data.
@@ -51,62 +54,19 @@ Statistics goes data → model.
 
 ## What does probability mean?
 
-Statisticians agree on the rules of probability but not always on what the word itself means. In everyday life we're comfortable saying something is "likely" or "unlikely," but the formal meaning varies.
+People use the word *probability* in more than one way. A prediction market might sell a contract for 80 cents that pays \$1 if an event happens, and people read the price as an 80% chance. That price is what traders will pay for a bet on a single event. A sportsbook's odds are prices too, and they include the company's profit margin.
 
-Imagine a soccer game between Arsenal and West Ham. You say Arsenal has an 80% chance of winning. That could mean:
-
-1.  Long-run frequency: if the teams played many times, Arsenal would win \~8 out of 10.
-
-2.  Betting odds: you'd only take a wager if payoffs reflected an 80/20 split.
-
-3.  Subjective belief: your confidence that Arsenal wins is four times your confidence that it doesn't.
-
-All three interpretations follow the same rules, so the math works the same whichever one you hold. The **frequentist** view defines probability as the long-run proportion of times an event would occur if the process were repeated many times. This is interpretation 1 above, and it is the view this course uses.
+This course uses the **frequentist** view. It defines probability as the long-run proportion of times an event would occur if the process were repeated many times.
 
 A long-run proportion is always a proportion *of* something. Take a forecast with a 30% chance of rain. People read the number as 30% of the day, 30% of the area, or 30% of days that start out like this one. Only the last is a long-run proportion over repeats. Whenever you see a probability, ask what set of cases it is a proportion of. Conditional probability, later in this chapter, works by changing that set.
 
-## Basic probability theory
+## Random variables and expected value
 
-The core idea of probability theory is the probability distribution. @sec-1distribution used *distribution* for the pattern of values in a dataset. A probability distribution assigns probabilities to all the outcomes a process can produce, and the Probability distributions section below defines it formally.
+A **random variable** is any quantity whose value is not settled in advance, such as the face a die will show or the number of rainy days next month. "Random" does not mean "equally likely." If a coin is weighted to come up heads 90% of the time, the number of heads in the next 10 flips is still a random variable, because it is not settled in advance. A random variable is discrete when its possible values are separate and countable, such as the faces of a die (see Probability distributions, below).
 
-Suppose each customer picks one ice cream flavor: chocolate, vanilla, or strawberry. If we record how often each flavor is chosen, we might estimate the probabilities in @tbl-3icecream.
+A probability distribution gives the probability of each value a random variable can take. For one roll of a fair six-sided die, the values are 1 through 6, and each has probability $\frac{1}{6}$. Every probability in a distribution is between 0 and 1, and together they add up to 1.
 
-| Flavor | Probability |
-|:--|:--|
-| Chocolate | $P(\text{chocolate})=0.5$ |
-| Vanilla | $P(\text{vanilla})=0.3$ |
-| Strawberry | $P(\text{strawberry})=0.2$ |
-
-: Ice cream flavor probabilities. {#tbl-3icecream}
-
-These probabilities form a distribution, plotted in @fig-3icecream-prob. Each value lies between 0 and 1, and together they sum to 1: $0.5 + 0.3 + 0.2 = 1$.
-
-```{r}
-#| label: fig-3icecream-prob
-#| fig-cap: "A simple probability distribution: the probabilities for three flavors must add to 1."
-#| fig-alt: "Bar chart with three bars: chocolate at 0.5, vanilla at 0.3, and strawberry at 0.2, each bar labeled with its probability directly above it."
-
-flavors <- tibble(
-  flavor = c("Chocolate", "Vanilla", "Strawberry"),
-  probability = c(0.5, 0.3, 0.2)
-)
-
-ggplot(flavors, aes(x = flavor, y = probability)) +
-  geom_col() +
-  geom_text(aes(label = probability), vjust = -0.5) +
-  ylim(0, 1) +
-  labs(x = "Flavor", y = "Probability")
-```
-
-A probability can also be about a group of outcomes. For example, let $A=$ "not chocolate." Then:
-
-$$P(A) = P(\text{vanilla}) + P(\text{strawberry}) = 0.3 + 0.2 = 0.5$$
-
-**Expected value**
-
-The **expected value** of a probability distribution is its mean, the long-run average of the outcomes if the random process were repeated forever. The outcomes have to be numbers. The ice cream distribution has no expected value, because flavor is a nominal variable and there is no average of chocolate, vanilla and strawberry. The examples below use dice instead.
-
-A **random variable** is any quantity whose value is not settled in advance, such as the face a die will show or the number of rainy days next month. "Random" does not mean "equally likely." If a coin is weighted to come up heads 90% of the time, the number of heads in the next 10 flips is still a random variable, because it is not settled in advance. A random variable is discrete when its possible values are separate and countable, such as the faces of a die (see Probability distributions, below). For a discrete random variable $X$ with outcomes $x_i$ and probabilities $P(X=x_i)$, the expected value is a probability-weighted average:
+The **expected value** of a probability distribution is its mean, the long-run average of the outcomes if the random process were repeated forever. The outcomes have to be numbers. A nominal variable such as ice cream flavor has no expected value, because there is no average of chocolate and vanilla. For a discrete random variable $X$ with outcomes $x_i$ and probabilities $P(X=x_i)$, the expected value is a probability-weighted average:
 
 $$\mu = E[X] = \sum_i x_i \, P(X=x_i)$$
 
@@ -114,15 +74,15 @@ The symbol $\mu$ is used because the expected value is the mean of the distribut
 
 Each outcome is weighted by its probability, so likely outcomes count more toward the expected value than unlikely ones.
 
-**Worked example: a fair die.** Roll a fair six-sided die. Each face, 1 through 6, is equally likely, $P(X=x_i)=1/6$ for every face:
+**Worked example: a fair die.** Roll a fair six-sided die. Each face, 1 through 6, is equally likely, so $P(X=x_i)=\frac{1}{6}$ for every face:
 
-$$E[X] = (1)(1/6) + (2)(1/6) + (3)(1/6) + (4)(1/6) + (5)(1/6) + (6)(1/6) = 21/6 = 3.5$$
+$$E[X] = 1\left(\tfrac{1}{6}\right) + 2\left(\tfrac{1}{6}\right) + 3\left(\tfrac{1}{6}\right) + 4\left(\tfrac{1}{6}\right) + 5\left(\tfrac{1}{6}\right) + 6\left(\tfrac{1}{6}\right) = \frac{21}{6} = 3.5$$
 
 The expected value, 3.5, is not itself a possible outcome. You can never roll a 3.5. The expected value is a long-run average across many rolls, not a prediction for any single roll. The average of the rolls in one sample is a sample mean, $\bar{x}$, and it varies from sample to sample around the expected value.
 
-Change the probabilities and the expected value moves. Take a die manufactured with a defect: two faces show 2, and no face shows 3, so the faces are 1, 2, 2, 4, 5, 6. The outcomes 1, 4, 5, and 6 each have probability $1/6$, and the outcome 2 has probability $2/6$:
+Change the probabilities and the expected value moves. Take a die manufactured with a defect: two faces show 2, and no face shows 3, so the faces are 1, 2, 2, 4, 5, 6. The outcomes 1, 4, 5, and 6 each have probability $\frac{1}{6}$, and the outcome 2 has probability $\frac{2}{6}$:
 
-$$E[X] = (1)(1/6) + (2)(2/6) + (4)(1/6) + (5)(1/6) + (6)(1/6) = \frac{1+4+4+5+6}{6} = \frac{20}{6} \approx 3.33$$
+$$E[X] = 1\left(\tfrac{1}{6}\right) + 2\left(\tfrac{2}{6}\right) + 4\left(\tfrac{1}{6}\right) + 5\left(\tfrac{1}{6}\right) + 6\left(\tfrac{1}{6}\right) = \frac{20}{6} \approx 3.33$$
 
 Replacing the 3 with a second 2 lowers the expected value from 3.5 to about 3.33, because a low outcome now has more of the probability.
 
@@ -130,7 +90,7 @@ Expected value comes back twice. Later in this chapter it defines "unbiased": an
 
 ## Conditional probability and independence
 
-This course needs two of probability's formal rules for combining events, conditional probability and independence. An introductory probability course would work through the full set.
+This course needs two of probability's formal rules for combining events, conditional probability and independence.
 
 ### Conditional probability {#sec-3conditional}
 
@@ -148,19 +108,39 @@ The order matters. Suppose we check the stream on 200 days and heavy rain comes 
 
 : 200 stream days, sorted by heavy rain and by whether the stream exceeded the nutrient threshold. {#tbl-3rain-counts}
 
-- $P(\text{exceed}) = 40/200 = 0.20$ uses every day.
-- $P(\text{exceed} \mid \text{heavy rain}) = 12/20 = 0.60$ uses only the top row.
-- $P(\text{heavy rain} \mid \text{exceed}) = 12/40 = 0.30$ uses only the first column.
+**How often does the stream exceed the threshold?** Use all 200 days.
 
-Flipping the two sides of the bar turned 0.60 into 0.30. The same 12 days are on top both times, but the denominator is the group named to the right of the bar. Dividing by all 200 days would answer a different question, how often heavy rain and exceeding the threshold both happen: $12/200 = 0.06$.
+$$P(\text{exceed}) = \frac{40}{200} = 0.20$$
 
-The general rule for a conditional probability is $P(A \mid B) = P(A \text{ and } B)/P(B)$, which keeps only the days where the condition holds. Here, $P(\text{heavy rain} \mid \text{exceed}) = 0.06/0.20 = 0.30$, the same answer the table gave.
+**Given heavy rain, how likely is the stream to exceed the threshold?** Use only the top row, the 20 days after heavy rain.
 
-The **multiplication rule** goes the other way. The probability that two events both happen is the probability of the first times the conditional probability of the second given the first:
+$$P(\text{exceed} \mid \text{heavy rain}) = \frac{12}{20} = 0.60$$
+
+**Given that the stream exceeded the threshold, how likely is it that heavy rain came first?** Use only the first column, the 40 days that exceeded it.
+
+$$P(\text{heavy rain} \mid \text{exceed}) = \frac{12}{40} = 0.30$$
+
+Flipping the two sides of the bar turned 0.60 into 0.30. The same 12 days are on top both times, but the denominator is the group named to the right of the bar.
+
+**How often do heavy rain and exceeding the threshold both happen?** This question has no "given," so use all 200 days again.
+
+$$P(\text{heavy rain and exceed}) = \frac{12}{200} = 0.06$$
+
+The general rule for a conditional probability divides the probability that both things happen by the probability of the condition:
+
+$$P(A \mid B) = \frac{P(A \text{ and } B)}{P(B)}$$
+
+For the stream, the rule gives the same answer as the table:
+
+$$P(\text{heavy rain} \mid \text{exceed}) = \frac{P(\text{heavy rain and exceed})}{P(\text{exceed})} = \frac{0.06}{0.20} = 0.30$$
+
+The **multiplication rule** is the same formula rearranged. Use it when you know a conditional probability and want the probability that both things happen. Multiply the probability of the first by the conditional probability of the second given the first:
 
 $$P(\text{both}) = P(\text{first}) \times P(\text{second} \mid \text{first})$$
 
-Here, $P(\text{heavy rain and exceed}) = 20/200 \times 12/20 = 0.10 \times 0.60 = 0.06$.
+Heavy rain comes before 20 of the 200 days, a probability of 0.10, and the stream exceeds the threshold on 60% of those days:
+
+$$P(\text{heavy rain and exceed}) = 0.10 \times 0.60 = 0.06$$
 
 Every inference from here on uses a conditional probability. A $p$-value, which @sec-inference introduces, is a conditional probability. It is the probability of data at least this extreme *given that* the null hypothesis, introduced in @sec-4hypotheses, is true.
 
@@ -172,22 +152,25 @@ Independence simplifies the multiplication rule. When two events are independent
 
 $$P(\text{both}) = P(\text{first}) \times P(\text{second})$$
 
+This form of the rule comes back in @sec-9multiplet, where it shows why running many tests makes at least one false positive likely.
+
 Two coin flips are independent. A head on the first flip does not change the probability of a head on the second. Two soil samples taken a meter apart usually are *not*, because nearby soil tends to be alike, so knowing one sample's nitrogen content tells you something about its neighbor's.
 
 To check for independence, compare the conditional probability with the plain one. In the stream example, $P(\text{exceed} \mid \text{heavy rain}) = 0.60$ and $P(\text{exceed}) = 0.20$. Knowing that it rained changes the probability, so the two events are not independent. Multiplying $0.10 \times 0.20 = 0.02$ would give the wrong answer for the probability of both. The correct calculation uses the conditional probability, $0.10 \times 0.60 = 0.06$.
 
+::: {.callout-note title="Note: Why parlays lose money faster"}
+A parlay combines several bets and pays only if every one of them wins. Suppose you combine four independent bets, each with a 50% chance of winning. By the multiplication rule, the chance that all four win is
+
+$$0.5 \times 0.5 \times 0.5 \times 0.5 = 0.0625,$$
+
+or 1 in 16. A long shot could still be a fair bet if it paid enough, and a parlay does not. A sportsbook typically returns about \$1.91 in total for each \$1 on a winning 50% bet, so the expected value of a \$1 bet is $0.5 \times 1.91 = 0.955$, a loss of about 4.5 cents. In the parlay that shortfall multiplies too. The expected value of a \$1 parlay is $0.955^4 = 0.83$, a loss of about 17 cents. Each bet you add makes the average loss bigger.
+:::
+
 Every test in this book requires independent observations. @sec-6assumptions states this assumption once, and later chapters refer back to it.
-
-Independence also gives a result used in @sec-9multiplet. Run $m$ independent tests, each with a 5% chance of a false positive, a test result that signals an effect when there is none (@sec-5errors calls this a Type I error). By the multiplication rule applied $m$ times, the chance that none of them gives a false positive is $(1-0.05)^m$, so the chance of at least one false positive is $1-(1-0.05)^m$. For 5 and 10 tests:
-
-$$\begin{aligned}
-m = 5: \quad 1 - 0.95^5 &= 1 - 0.77 = 0.23 \\
-m = 10: \quad 1 - 0.95^{10} &= 1 - 0.60 = 0.40
-\end{aligned}$$
 
 ## Probability distributions
 
-A **probability distribution** is a rule that assigns probabilities to all possible outcomes of a random variable. Many distributions exist, but this book mostly uses five: binomial, normal, $t$, $\chi^2$ ("chi-square"), and $F$. We focus on the binomial and the normal here. The others appear when we get to inference.
+A **probability distribution** is a rule that assigns probabilities to all possible outcomes of a random variable. Many distributions exist, but this book mostly uses five: binomial, normal, $t$, $\chi^2$ ("chi-square"), and $F$. We focus on the binomial and the normal here. The other three come with the tests that use them, starting in @sec-ttests.
 
 The binomial and the normal represent two kinds of distributions: discrete and continuous.
 
@@ -215,7 +198,7 @@ A count follows a binomial distribution only when the four conditions in @tbl-3b
 
 : The four conditions a binomial distribution needs. {#tbl-3binom-conditions}
 
-$X$ is the total of those 1s and 0s. One plot surveyed for a species is a trial, and the number of plots out of $n$ where the species is present is $X$.
+Adding up the 1s and 0s from all $n$ trials gives $X$, the number of successes. For example, survey $n$ plots for a species. Each plot is a trial, and $X$ is the number of plots where the species is present. One survey gives one value of $X$. The binomial distribution gives the probability of every value $X$ could take.
 
 We write the distribution of $X$ as:
 
@@ -401,9 +384,7 @@ In R, functions like `dnorm()` return the density (the curve's height), while `p
 
 ## Samples, populations and sampling
 
-Descriptive statistics summarize what we *do* know. **Inferential statistics** is the branch of statistics that carries out inference, drawing conclusions from sample data about populations or about causal relationships. It aims to "learn what we do not know from what we do." Introductory statistics typically divides inference into two big ideas, estimation and hypothesis testing. **Estimation** uses sample data to give a best guess of a population value, along with how uncertain that guess is. This chapter introduces estimation, and @sec-inference introduces hypothesis testing. Estimation only makes sense once you understand how samples relate to populations, so this section covers sampling first.
-
-To talk about making inferences, we must be clear about what we are drawing inferences *from* (the sample) and what we are drawing inferences *about* (the population).
+**Inferential statistics** has two main parts. **Estimation** uses sample data to give a best guess of a population value, along with how uncertain that guess is. Hypothesis testing, which @sec-inference introduces, uses sample data to judge a claim about the population. This chapter covers estimation. Both depend on how a sample relates to its population, so sampling comes first.
 
 A **sample** is the finite set of data points a study actually collects. In almost every study, the sample is all we have. We cannot survey every voter in a country or measure every tree in a forest.
 
@@ -795,7 +776,7 @@ stat_hist <- function(var, title, x_lab, ref, fill = NULL) {
 
 ```
 
-The mean and median panels center on 100. The maximum panel centers well above 100, at about `r round(mean(all_df$sample_max))`, so the largest value in a sample is a poor estimate of the population mean. The SD panel, computed with R's `sd()`, centers close to 15 at $n = 50$. @fig-3estimatorbiasB, later in this chapter, shows that with small samples the SD computed by dividing by $n$ falls well below 15 on average.
+The mean and median panels center on 100. The maximum panel centers well above 100, at about `r round(mean(all_df$sample_max))`, so the largest value in a sample is a poor estimate of the population mean. The SD panel, computed with R's `sd()`, centers close to 15 at $n = 50$. @fig-3sdbias-simulation, later in this chapter, shows that with small samples the SD computed by dividing by $n$ falls well below 15 on average.
 
 ## The standard error {#sec-3se}
 
@@ -868,18 +849,14 @@ The law of large numbers follows from the standard error. Because $\sigma/\sqrt{
 The second fact also gives the width of @fig-3unifmany. The numbers 1 to 10 have mean 5.5. Their population variance is the average squared distance from 5.5, and with $n = 20$ the formula gives the standard error:
 
 $$\begin{aligned}
-\sigma^2 &= \frac{1}{10}\sum_{x=1}^{10}(x - 5.5)^2 = 82.5/10 = 8.25 \\[1.2ex]
+\sigma^2 &= \frac{1}{10}\sum_{x=1}^{10}(x - 5.5)^2 = \frac{82.5}{10} = 8.25 \\[1.2ex]
 \sigma &= \sqrt{8.25} = 2.87 \\[1.2ex]
-SE_{\bar{x}} &= \sigma/\sqrt{n} = 2.87/\sqrt{20} = 2.87/4.47 = 0.64
+SE_{\bar{x}} &= \frac{\sigma}{\sqrt{n}} = \frac{2.87}{\sqrt{20}} = \frac{2.87}{4.47} = 0.64
 \end{aligned}$$
 
 The standard deviation of the 10,000 sample means in @fig-3unifmany is `r sprintf("%.2f", sd(unif_means))`, matching the formula.
 
-The formula also shows how sample size controls the precision of $\bar{x}$, meaning how little $\bar{x}$ varies from sample to sample. As $n$ increases, the denominator grows and the SE falls. The SE falls with the square root of $n$. Doubling $n$ divides the SE by $\sqrt{2} = 1.41$. Writing $SE_n$ for the standard error with $n$ observations and $SE_{2n}$ for the standard error with twice as many,
-
-$$SE_{2n} = \frac{SE_n}{\sqrt{2}} = \frac{SE_n}{1.41} = 0.71 \times SE_n,$$
-
-a cut of about 30%. Each further increase in sample size gives a smaller gain in precision. In @fig-3samplingmean, going from $n = 2$ to $n = 8$, six more observations, cuts the SE from 0.71 to 0.35. Going from $n = 32$ to $n = 128$, 96 more observations, cuts it from 0.18 to 0.09.
+The formula also shows how sample size controls the precision of $\bar{x}$, meaning how little $\bar{x}$ varies from sample to sample. As $n$ increases, the denominator grows and the SE falls. The SE falls with the square root of $n$. Doubling $n$ cuts the SE by about 30%, because $1/\sqrt{2} = 0.71$. Each further increase in sample size gives a smaller gain in precision. In @fig-3samplingmean, going from $n = 2$ to $n = 8$, six more observations, cuts the SE from 0.71 to 0.35. Going from $n = 32$ to $n = 128$, 96 more observations, cuts it from 0.18 to 0.09.
 
 **A small standard error does not mean the estimate is right.** Suppose all sites in a region average 50, the easy-to-reach sites average 40, and $\sigma = 15$ in both. Method A samples 200 easy-to-reach sites, with a standard error of $15/\sqrt{200} = 1.06$. Method B samples 20 sites at random from the whole region, with a standard error of $15/\sqrt{20} = 3.35$. @fig-3biasvsn draws both sampling distributions. Method A gives means packed tightly around 40. Method B gives means that vary more, and they are centered on 50. In a real study you would not know that the easy sites average 40. You could not rule it out, though, and a larger sample would not fix it.
 
@@ -1050,8 +1027,6 @@ At $n = 10$ the sample means are still a little right-skewed. At $n = 50$ their 
 
 Together, these figures show the central limit theorem at work. The sampling distribution of the mean approaches a normal shape whether the population is normal, flat, or skewed. Its center and spread follow the two facts from @sec-3se, at every sample size.
 
-The facts about sample means in this chapter fall into two groups: three facts about the pile of sample means, and the law of large numbers, which is about a single sample.
-
 **The pile of sample means** is the means of every possible sample of size $n$. It is theoretical. A simulation draws many samples (10,000 in this chapter) to approximate it. More draws make the histogram smoother, not narrower. Its width depends on $\sigma$ and on $n$, the size of each sample behind one $\bar{x}$ in the pile, not on how many samples are drawn. For a random sample of $n$ independent observations from a population with mean $\mu$ and standard deviation $\sigma$, @tbl-3pile describes the pile.
 
 | Question | Answer | Where you saw it |
@@ -1062,12 +1037,7 @@ The facts about sample means in this chapter fall into two groups: three facts a
 
 : The pile of sample means. Only the central limit theorem is about shape. {#tbl-3pile}
 
-**The law of large numbers says that as $n$ grows, a sample's statistics settle near the population's values.**
-
--   **One sample's $\bar{x}$ settles near $\mu$** (@fig-3coffeeDist, and the lime-green line in @fig-3samplingmean). This follows from the standard error: $\sigma/\sqrt{n}$ shrinks toward 0.
--   **$s$ settles near $\sigma$.** The spread of the values stays about the same size as $n$ grows.
--   **The sample's shape settles on the population's shape.** The share of values in each range settles on the population's share, so a sample's histogram looks more like the population as $n$ grows (@fig-3coffeeDist). Skewed data stay skewed. Only the pile of sample means becomes approximately normal.
--   **This needs random sampling.** With a biased method, each of these settles on the values of whatever population the method reaches, however large $n$ is.
+Skewed data stay skewed however large the sample is. Only the pile of sample means becomes approximately normal.
 
 ### How large is large enough? {#sec-3largen}
 
@@ -1257,7 +1227,6 @@ One small sample shows how this works. The numbers are invented. Take the three 
 |---|---|---|
 | $\bar{x} = 5$ | $(3-5)^2 + (4-5)^2 + (8-5)^2 = 4 + 1 + 9$ | 14 |
 | $\mu = 6$ | $(3-6)^2 + (4-6)^2 + (8-6)^2 = 9 + 4 + 4$ | 17 |
-| Gap | $17 - 14$ | $3 = 3 \times (5 - 6)^2$ |
 
 ```{r}
 #| label: fig-3sdbias-348
@@ -1296,20 +1265,7 @@ gridExtra::grid.arrange(
 
 The sum of squared distances around $\bar{x}$, 14, is smaller than the sum around the true mean, 17, because $\bar{x}$ was calculated from these same three values. This happens in every sample. The sum of squared distances is smallest around the sample's own mean, so it is never larger than the sum around $\mu$.
 
-The gap between the two sums has an exact size, and that size is where the $n - 1$ comes from. In this sample the gap is
-
-$$\begin{aligned}
-17 - 14 &= 3 \\
-n(\bar{x} - \mu)^2 &= 3 \times (5 - 6)^2 = 3
-\end{aligned}$$
-
-The same holds in every sample: the sum around $\mu$ equals the sum around $\bar{x}$ plus $n(\bar{x} - \mu)^2$.
-
-Now think about the average over many samples. Each squared distance to $\mu$ averages $\sigma^2$, because $\sigma^2$ is defined as the average squared distance to $\mu$. A sample has $n$ of these distances, so the sum around $\mu$ averages $n\sigma^2$.
-
-The gap, $n(\bar{x} - \mu)^2$, averages $\sigma^2$. The average of $(\bar{x} - \mu)^2$ is the squared standard error, $\sigma^2/n$, and multiplying by $n$ gives $\sigma^2$.
-
-The sum around $\bar{x}$ is the sum around $\mu$ minus the gap, so it averages $n\sigma^2 - \sigma^2 = (n-1)\sigma^2$. Dividing by $n - 1$ gives $\sigma^2$ on average.
+Over many samples, the sum around $\bar{x}$ averages $(n-1)\sigma^2$. Dividing by $n - 1$ gives $\sigma^2$ on average.
 
 Dividing the sum around $\bar{x}$ by $n$ instead gives $(n-1)\sigma^2/n$ on average, which is smaller than $\sigma^2$. The sample SD, its square root, is too small on average as well.
 
@@ -1331,43 +1287,7 @@ Other software can differ. Excel's `STDEV.S` divides by $n-1$, but its `STDEV.P`
 
 The sample 3, 4, 8 shows why the distances run short. Bias is about the average over many samples, and a single sample's SD can come out above $\sigma$ or below it. To check the average, we draw many samples and average their SDs. Return to the river from @fig-3samplestats, where the population of phosphorus readings has mean 100 µg/L and standard deviation 15 µg/L.
 
-@fig-3estimatorbiasB shows the average sample SD at each sample size from 2 to 10. Each point is the average of 5,000 sample SDs, all from samples of the size on the x-axis. If the sample SD had no bias, every point would fall on the orange line at 15. The dark blue line divides by $n$, as in @sec-2sd. It averages about 8.5 at $n = 2$ and is still about 1 below 15 at $n = 10$. The light blue line divides by $n - 1$, the corrected version from the previous section. It is closer to 15 at every sample size, and both lines get closer as $n$ grows. The sample mean has no such bias. Its average is $\mu$ at every sample size.
-
-```{r}
-#| label: fig-3estimatorbiasB
-#| fig-cap: "The sample standard deviation is a biased estimator of the population standard deviation. Each point is the average of 5,000 sample SDs at that sample size, computed by dividing by n (dark blue) or by n - 1 (light blue). The orange dashed line marks the population SD, 15."
-#| fig-alt: "Line plot of the average of 5,000 sample standard deviations against sample size, from 2 to 10, with two series and an orange dashed horizontal reference line at the true population SD of 15. The dark blue series, dividing by n, starts near 8.5 at sample size 2 and climbs toward 15 but is still about 1 below it at sample size 10. The light blue series, dividing by n minus 1, starts near 12 at sample size 2 and is close to 15 by sample size 10. Both series are below the reference line at every sample size, and the gap is largest at the smallest sample sizes."
-
-sd_biased <- function(x) sqrt(mean((x - mean(x))^2))
-
-pop_mean <- 100
-pop_sd <- 15
-
-ns_b <- 2:10
-avg_sd_n  <- sapply(ns_b, function(n) mean(replicate(5000, sd_biased(rnorm(n, pop_mean, pop_sd)))))
-avg_sd_n1 <- sapply(ns_b, function(n) mean(replicate(5000, sd(rnorm(n, pop_mean, pop_sd)))))
-df_bias_b <- data.frame(
-  n = rep(ns_b, 2),
-  avg = c(avg_sd_n, avg_sd_n1),
-  version = factor(rep(c("divide by n", "divide by n - 1"), each = length(ns_b)),
-                   levels = c("divide by n", "divide by n - 1"))
-)
-
-ggplot(df_bias_b, aes(x = n, y = avg, colour = version)) +
-  geom_hline(yintercept = pop_sd, linetype = "dashed", colour = "orange", linewidth = 0.8) +
-  annotate("text", x = 2, y = pop_sd, label = "sigma == 15", parse = TRUE,
-           hjust = 0, vjust = -0.5, colour = "darkorange3") +
-  geom_line(linewidth = 0.8) +
-  geom_point(size = 2) +
-  scale_colour_manual(values = c("#10377f", "#008cff"), name = NULL) +
-  scale_x_continuous(breaks = 2:10) +
-  ylim(0, 17) +
-  xlab("Sample size") +
-  ylab("Average of 5,000 sample SDs") +
-  theme(legend.position = "bottom")
-```
-
-@fig-3sdbias-simulation shows the spread of the sample SDs as well as their average. It draws 8,000 samples at each of two sample sizes, $n = 3$ and $n = 30$, from the same river ($\mu = 100$, $\sigma = 15$). For each sample it computes the SD both ways, dividing by $n$ and by $n - 1$. Each panel is a histogram of 8,000 sample SDs.
+@fig-3sdbias-simulation shows the spread and the average of the sample SDs. It draws 8,000 samples at each of two sample sizes, $n = 3$ and $n = 30$, from the same river ($\mu = 100$, $\sigma = 15$). For each sample it computes the SD both ways, dividing by $n$ and by $n - 1$. Each panel is a histogram of 8,000 sample SDs.
 
 ```{r}
 #| label: fig-3sdbias-simulation
@@ -1375,6 +1295,11 @@ ggplot(df_bias_b, aes(x = n, y = avg, colour = version)) +
 #| fig-alt: "A 2 by 2 grid of histograms: rows show the uncorrected sample SD (divide by n) versus the corrected sample SD (divide by n minus 1), and columns show sample sizes of 3 and 30, each built from 8000 simulated samples. All four panels share one x-axis. A dashed orange line in every panel marks the true population SD of 15, and a solid blue line marks the average sample SD for that panel. At n = 3, the histograms are wide and right-skewed, and the blue line is noticeably left of the orange line in both rows, more so in the top row. At n = 30, the histograms are much narrower, and the blue and orange lines are nearly on top of each other in both rows."
 #| fig-width: 7
 #| fig-height: 5
+
+sd_biased <- function(x) sqrt(mean((x - mean(x))^2))
+
+pop_mean <- 100
+pop_sd <- 15
 
 library(tidyverse)
 
@@ -1468,9 +1393,7 @@ The standard deviation of that sampling distribution is the standard error, so 1
 
 $$SE_{\bar{x}} = \frac{\sigma}{\sqrt{n}}$$
 
-::: {.callout-note title="Note: Which direction?"}
-**The switch from probability to statistics.** Until now, every simulation in this chapter started from a population we chose and asked what samples it produces. That is probability, model → data. Here we start from one observed $\bar{x}$ and reason back to $\mu$, which we don't know. That is statistics, data → model, and it is the direction the rest of the book runs.
-:::
+So far, every simulation in this chapter started from a population we chose and looked at the samples it produces. A real study has one sample mean, $\bar{x}$, and does not know $\mu$. A confidence interval starts from $\bar{x}$ and works back to a range of plausible values for $\mu$.
 
 The statement "$\bar x$ is within 1.96 standard errors of $\mu$" is the inequality $|\bar{x} - \mu| \le 1.96\,\sigma/\sqrt{n}$. Without the absolute value, it says $-1.96\,\sigma/\sqrt{n} \le \bar{x} - \mu \le 1.96\,\sigma/\sqrt{n}$. Subtracting $\bar{x}$ from each part and multiplying by $-1$, which reverses the inequality signs, gives
 
@@ -1556,8 +1479,8 @@ Estimating $\sigma$ with $s$ adds uncertainty, because $s$ itself varies from sa
 **A confidence interval shows how precise an estimate is.** A wide interval means the estimate is imprecise, and a narrow one means it is precise. A larger $n$ gives a smaller standard error and so a narrower interval. With $\sigma = 15$:
 
 $$\begin{aligned}
-n = 25: \quad SE &= 15/\sqrt{25} = 3, \quad \bar{x} \pm 1.96 \times 3 = \bar{x} \pm 5.88 \\[1.2ex]
-n = 100: \quad SE &= 15/\sqrt{100} = 1.5, \quad \bar{x} \pm 1.96 \times 1.5 = \bar{x} \pm 2.94
+n = 25: \quad SE &= \frac{15}{\sqrt{25}} = 3, \quad \bar{x} \pm 1.96 \times 3 = \bar{x} \pm 5.88 \\[1.2ex]
+n = 100: \quad SE &= \frac{15}{\sqrt{100}} = 1.5, \quad \bar{x} \pm 1.96 \times 1.5 = \bar{x} \pm 2.94
 \end{aligned}$$
 
 Four times as many observations make the interval half as wide, because the standard error falls with the square root of $n$. Halving the width again would take 400 observations. Precision gets expensive, so it helps to decide how narrow an interval you need before you collect the data.
