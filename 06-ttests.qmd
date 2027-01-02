@@ -76,7 +76,7 @@ null_hist <- function(sim, exact, obs, stat, xlab, ylab = "Count out of 20,000 s
 
 In the early 1900s, William Sealy Gosset worked as a brewer at Guinness, where quality control depended on testing ingredients such as barley and hops. Every test used up beer or ingredients, so Guinness could only test small samples. The statistics of the time relied on the normal ($z$) distribution, which works when samples are large.
 
-Gosset set out to measure how much extra uncertainty small samples add. He derived the **Student's $t$ distribution**, the sampling distribution of $t$ when the population standard deviation is estimated from the sample. Guinness restricted outside publication, so he published the 1908 paper under the pseudonym "Student" [@Student1908], which is why we still say Student's $t$-test. This chapter uses Gosset's approach. We measure an effect, divide it by its standard error, and compare the resulting $t$ to the $t$ distribution for $n-1$ degrees of freedom (defined later in this chapter).
+Gosset set out to measure how much extra uncertainty small samples add. He derived the **Student's $t$ distribution**, the sampling distribution of $t$ when the population standard deviation is estimated from the sample. Guinness restricted outside publication, so he published the 1908 paper under the pseudonym "Student" [@Student1908], which is why we still say Student's $t$-test. This chapter uses Gosset's approach. We measure an effect, divide it by its standard error, and compare the resulting $t$ to the $t$ distribution.
 
 We often compare a sample mean to a reference (drinking-water standard, historical average) or compare two conditions (before/after, site A vs site B). A $t$-test asks whether the observed difference is larger than we would expect from sampling variation alone, given $n$ and the variability in the data. @sec-errors-power added two questions to every test: how large the effect is, and whether the design had the power to detect it. Both carry over to the $t$-tests here.
 
@@ -400,13 +400,13 @@ The gap and the SD are the same in both columns. The smaller sample has a larger
 
 The report's last sentence does not follow from its numbers. The sample mean is below the limit, but the interval runs past 10 to 11.12 mg/L, so a true mean over the limit is also consistent with these six wells. The test failed to reject $H_0: \mu = 10$, and failing to reject does not show which side of the limit the true mean is on. The report can say that the estimate is below the limit and that six wells are too few to settle whether the site complies.
 
-**Assumptions check.** The 10 sound levels spread evenly around the mean of 61 dB with no outliers, so approximate normality is reasonable. @sec-6assumptions covers how to check this.
+**Assumptions check.** The 10 sound levels spread evenly around the mean of 61 dB with no outliers, so approximate normality is reasonable.
 
 ### Getting $p$-values for $t$
 
 Software gives the exact $p$-value for a $t$. In R, the function is `pt()`. For the highway noise example, `pt(1.94, df = 9, lower.tail = FALSE)` returns 0.042, the area above $t = 1.94$. For a two-tailed test, double it. You'll practice this in lab, both with software and by simulation.
 
-Software needs two things from you to compute a $p$-value: the degrees of freedom, which you already have, and whether the test is one-tailed or two-tailed, which comes next.
+Software needs two things from you to compute a $p$-value: the degrees of freedom, and whether the test is one-tailed or two-tailed.
 
 ### One-tailed vs. two-tailed, applied
 
@@ -473,13 +473,13 @@ The two-tailed $p$ is exactly double, because a two-tailed test counts the match
 
 Every test in this book has assumptions. Assumptions are conditions that need to be roughly true for the math behind the test to be trustworthy. There are two different kinds of assumptions.
 
-**The universal assumptions.** Every test in this book, including the nonparametric tests in @sec-6nonparametric, makes two universal assumptions. First, the observations are independent, so knowing one observation's value tells you nothing about another's (the definition in @sec-3independence, applied to data). In a paired design, the pairs are the observations. Second, the data come from a sound study design, meaning a fair sample that does not systematically favor certain values. Because they apply everywhere, we won't list them test by test from here on. When an exam or homework question asks you to "list the assumptions of this test," it means the test-specific assumptions below.
+**The universal assumptions.** Every test in this book makes two universal assumptions. First, the observations are independent, so knowing one observation's value tells you nothing about another's (the definition in @sec-3independence, applied to data). In a paired design, the pairs are the observations. Second, the data come from a sound study design, meaning a fair sample that does not systematically favor certain values. Because they apply everywhere, we won't list them test by test from here on. When an exam or homework question asks you to "list the assumptions of this test," it means the test-specific assumptions below.
 
 **Test-specific assumptions.** These come from how a particular test's math works, and they differ test to test. For the one-sample and paired $t$-tests, the specific assumption is approximate normality. For one sample, the outcome itself should be roughly normal. For a paired design, each unit's difference between its two measurements should be. The $t$ distribution we've been using to get $p$-values is *derived* assuming the population is normal, which makes the sample mean normally distributed too. When the population is far from normal, the $p$-value may not be the true probability of a result this extreme under $H_0$.
 
 **Whether non-normality matters depends on $n$.** With a large sample, the sampling distribution of the sample mean tends toward normal even when individual observations are skewed (the central limit theorem), so the $t$-test's $p$-values stay close to correct. Much environmental field data comes from small samples that are also skewed. Examples include a handful of expensive water samples, a short list of monitoring wells, or the five plots you had time to visit in a season. A $t$-test's answer becomes questionable when the sample is small and the data are also non-normal.
 
-**What to do about it.** First, look at your data. A histogram or a Q-Q plot (@sec-8normality shows how to read one) will usually tell you whether "approximately normal" is a reasonable description or a stretch. You can also run a formal normality test, the **Shapiro-Wilk test** (`shapiro.test()` in R), which tests $H_0$: the data came from a normal distribution. A small Shapiro-Wilk $p$-value is evidence that the data did not come from a normal distribution. A large $p$-value means the test found no such evidence, which is weaker than showing the data are normal. Treat the result as one more piece of evidence alongside the plot. With a small sample, which is when a violation matters most, the test has low power and often fails to reject $H_0$ even when the data are far from normal. If your data look far from normal and your sample is small, you can use a nonparametric test instead, which does not assume normality. @sec-6nonparametric introduces them, and each one comes right after the $t$-test it replaces.
+**What to do about it.** First, look at your data. A histogram or a Q-Q plot (@sec-8normality shows how to read one) will usually tell you whether "approximately normal" is a reasonable description or a stretch. You can also run a formal normality test, the **Shapiro-Wilk test** (`shapiro.test()` in R), which tests $H_0$: the data came from a normal distribution. A small Shapiro-Wilk $p$-value is evidence that the data did not come from a normal distribution. A large $p$-value means the test found no such evidence, which is weaker than showing the data are normal. Treat the result as one more piece of evidence alongside the plot. With a small sample, which is when a violation matters most, the test has low power and often fails to reject $H_0$ even when the data are far from normal. If your data look far from normal and your sample is small, you can use a nonparametric test instead, which does not assume normality.
 
 @tbl-6card-onesample summarizes the one-sample $t$-test.
 
@@ -527,9 +527,9 @@ A **nonparametric test** is a test whose null distribution does not depend on th
 
 The **rank** of a value is its position when the data are put in order from smallest to largest (first, second, third, and so on). Many nonparametric tests are run on the ranks instead of the raw values. The median is a familiar statistic that depends only on this ordering. It is the middle value once the data are put in order.
 
-**Rank-based tests also work on ordinal data.** Because the rank-based tests in this chapter and the next only need a rank ordering, they are not limited to interval- or ratio-scale measurements (@sec-1scales) the way a $t$-test is. A $t$-test needs a mean, which requires numbers where the *distance* between values means something. Plenty of environmental data doesn't work that way: a water-quality rating (poor, fair, good, excellent), a disturbance-severity class, a Likert-style survey response. You can put those in order, but "the average disturbance class was 2.4" isn't meaningful the way "the average pH was 6.8" is.
+**Rank-based tests also work on ordinal data.** Because rank-based tests only need a rank ordering, they are not limited to interval- or ratio-scale measurements (@sec-1scales) the way a $t$-test is. A $t$-test needs a mean, which requires numbers where the *distance* between values means something. Plenty of environmental data doesn't work that way: a water-quality rating (poor, fair, good, excellent), a disturbance-severity class, a Likert-style survey response. You can put those in order, but "the average disturbance class was 2.4" isn't meaningful the way "the average pH was 6.8" is.
 
-**Nonparametric alternatives to $t$-tests.** Your outcome is still continuous, but it's skewed, has outliers, or your sample is too small to trust normality. The **Wilcoxon signed-rank test** [@Wilcoxon1945] is the rank-based alternative to the one-sample $t$-test. It asks about the median instead of the mean and does not assume normality, and @sec-6signedrank runs it next. @sec-twosample adds its paired version and the **Mann-Whitney-Wilcoxon test** [@MannWhitney1947], the alternative to the independent-samples $t$-test.
+**Nonparametric alternatives to $t$-tests.** Your outcome is still continuous, but it's skewed, has outliers, or your sample is too small to trust normality. The **Wilcoxon signed-rank test** [@Wilcoxon1945] is the rank-based alternative to the one-sample $t$-test. It asks about the median instead of the mean and does not assume normality.
 
 We'll state the assumptions explicitly for each test as we go through them.
 
@@ -696,17 +696,15 @@ lead_t <- t.test(lead, mu = 200, alternative = "less")
 
 : Summary of the Wilcoxon signed-rank test. {#tbl-6card-signedrank tbl-colwidths="[20,80]"}
 
-@sec-7signedrank runs the same test on paired differences.
-
 ## Categorical data: the chi-square tests {#sec-6chisquare}
 
 Every test so far in this chapter needs an outcome you can at least put in order (@sec-1scales). But many environmental outcomes are categories with no order, or a simple yes or no: a site either has an invasive species or it doesn't; a stream sample either exceeds a safety threshold or it doesn't; a plot falls into one land-cover category, not a number line. Counts in categories need a different kind of test. The **chi-square ($\chi^2$) tests** [@Pearson1900] compare the count observed in each category with the count expected under $H_0$.
 
 The $z$ and $t$ curves are shortcuts. Each one approximates a null distribution we could also build by simulation, and each is accurate only under its conditions, such as normality for $t$. When that condition failed in @sec-6signedrank, the signed-rank test skipped the curve and listed every possible arrangement of the ranks instead. The chi-square curve is another shortcut, this one for a statistic built from counts.
 
-The **chi-square distribution** is the family of curves that the $\chi^2$ statistic approximately follows when $H_0$ is true and the expected counts (the counts $H_0$ predicts for each category, defined below) are large enough. The test compares its statistic with this distribution. The symbol $\chi^2$ is used for both the statistic and the distribution, the way $t$ is. Because $\chi^2$ adds up squared gaps between observed and expected counts, it can never be negative, and a mismatch in either direction makes it bigger. A $\chi^2$ near 0 means the counts match the expectation closely, so only the upper tail counts against $H_0$. Like $t$, the chi-square distribution has one curve for each number of degrees of freedom.
+The **chi-square distribution** is the family of curves that the $\chi^2$ statistic approximately follows when $H_0$ is true and the expected counts (the counts $H_0$ predicts for each category) are large enough. The test compares its statistic with this distribution. The symbol $\chi^2$ is used for both the statistic and the distribution, the way $t$ is. Because $\chi^2$ adds up squared gaps between observed and expected counts, it can never be negative, and a mismatch in either direction makes it bigger. A $\chi^2$ near 0 means the counts match the expectation closely, so only the upper tail counts against $H_0$. Like $t$, the chi-square distribution has one curve for each number of degrees of freedom.
 
-@fig-6chisq-crit shows what the rejection region looks like in practice, using the goodness-of-fit example we'll run below, which has $df = 3$. The critical value at $\alpha = 0.05$ is `r round(qchisq(.95, 3), 2)`. When $H_0$ is true, a statistic falls beyond that point (the shaded region) 5% of the time.
+@fig-6chisq-crit shows the rejection region for $df = 3$. The critical value at $\alpha = 0.05$ is `r round(qchisq(.95, 3), 2)`. When $H_0$ is true, a statistic falls beyond that point (the shaded region) 5% of the time.
 
 ```{r}
 #| label: fig-6chisq-crit
@@ -731,7 +729,7 @@ ggplot(df3, aes(x, density)) +
 
 The chi-square curve is a good approximation only when expected counts are large enough, so each chi-square test comes with an expected-count rule.
 
-There are two chi-square tests. The goodness-of-fit test, below, works with one categorical variable. The test of independence, in @sec-7independence, works with two.
+There are two chi-square tests. The goodness-of-fit test works with one categorical variable, and this chapter covers it. The test of independence works with two and comes in @sec-7independence.
 
 ### The chi-square goodness-of-fit test {#sec-6gof}
 
@@ -855,7 +853,7 @@ A goodness-of-fit write-up gives the observed counts, the pattern they were comp
 
 ## Chapter Summary
 
-**Why it matters.** A one-sample test asks whether one sample departs from a reference value. The $t$-test handles means, a rank-based test handles small samples too far from normal to trust $t$, and the chi-square goodness-of-fit test handles counts in categories. @sec-twosample uses the same three kinds of test to compare two conditions.
+**Why it matters.** A one-sample test asks whether one sample departs from a reference value. The $t$-test handles means, a rank-based test handles small samples too far from normal to trust $t$, and the chi-square goodness-of-fit test handles counts in categories.
 
 **Core ideas**
 
