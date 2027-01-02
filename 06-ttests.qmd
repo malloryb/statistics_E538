@@ -538,7 +538,7 @@ We'll state the assumptions explicitly for each test as we go through them.
 A former industrial lot has been remediated, and the owners want to show that lead in its soil is now below 200 ppm, the residential screening level for lead in soil set by the US Environmental Protection Agency (EPA) [@EPA2025lead]. A field team collects 10 composite soil samples spread across the lot. The data in this example are invented.
 
 ```{r}
-lead <- c(163, 118, 186, 410, 151, 194, 142, 178, 197, 170)
+lead <- c(169, 152, 38, 184, 308, 164, 178, 189, 159, 173)
 
 knitr::kable(
   data.frame(Sample = 1:10, `Lead (ppm)` = lead, check.names = FALSE),
@@ -552,14 +552,14 @@ The owners need to show the lead level is *below* 200 ppm. A level at or above 2
 
 ```{r}
 #| label: fig-6lead-hist
-#| fig-cap: "Lead in 10 composite soil samples. Nine samples are between 118 and 197 ppm. The tenth, 410 ppm, is more than twice the 200 ppm screening level (magenta dashed line)."
-#| fig-alt: "Histogram of lead in 10 soil samples, in bins 25 ppm wide. Nine samples fall between 100 and 200 ppm, most of them between 150 and 200. A magenta dashed vertical line marks 200 ppm. One sample stands alone at about 410 ppm, far to the right of the others."
+#| fig-cap: "Lead in 10 composite soil samples. Eight samples are between 152 and 189 ppm. The other two, 38 and 308 ppm, are far out on either side. The magenta dashed line marks the 200 ppm screening level."
+#| fig-alt: "Histogram of lead in 10 soil samples, in bins 25 ppm wide. Eight samples fall between 150 and 200 ppm. A magenta dashed vertical line marks 200 ppm. One sample stands alone near 38 ppm, far to the left of the others, and one stands alone near 308 ppm, far to the right."
 
 ggplot(tibble(lead = lead), aes(x = lead)) +
-  geom_histogram(binwidth = 25, boundary = 100, color = "white", fill = "#008cff") +
+  geom_histogram(binwidth = 25, boundary = 0, color = "white", fill = "#008cff") +
   geom_vline(xintercept = 200, colour = "magenta", linetype = "dashed", linewidth = 0.8) +
-  scale_x_continuous(breaks = seq(100, 425, 50)) +
-  scale_y_continuous(breaks = 0:4) +
+  scale_x_continuous(breaks = seq(0, 350, 50)) +
+  scale_y_continuous(breaks = 0:5) +
   labs(x = "Lead (ppm)", y = "Number of samples")
 ```
 
@@ -572,7 +572,7 @@ knitr::kable(
 )
 ```
 
-The Shapiro-Wilk test rejects normality ($p `r fmt_p_eq(lead_sw$p.value)`$), and the histogram shows why. One sample, 410 ppm, is far from the other nine. With $n = 10$, the central limit theorem (@sec-3clt) can't be relied on to make the sample mean close to normal.
+The Shapiro-Wilk test rejects normality ($p `r fmt_p_eq(lead_sw$p.value)`$), and the histogram shows why. Two samples, 38 and 308 ppm, are far from the other eight. With $n = 10$, the central limit theorem (@sec-3clt) can't be relied on to make the sample mean close to normal.
 
 The $t$-test's $p$-value can't be trusted for these data, so we use the Wilcoxon signed-rank test.
 
@@ -586,7 +586,7 @@ The $t$-test's $p$-value can't be trusted for these data, so we use the Wilcoxon
 
 If the values are symmetric around 200 ppm, a sample's rank (how far it is from 200) has nothing to do with whether it is above or below 200. If the median is below 200, most differences are negative, and $V$ is small.
 
-**Its assumption.** The signed-rank test does not need normality. It assumes the values are symmetric around their median, which is a milder assumption. These data strain it too, because the 410 sample sits far out on one side. We'll run the test anyway, because the 410 sample counts only as the top rank. It would have the same rank at 4,000 ppm. Step 3 comes back to this sample.
+**Its assumption.** The signed-rank test does not need normality. It assumes the values are symmetric around their median, which is a milder assumption. These 10 samples are roughly symmetric, with eight values close together and one extreme value on each side. Each extreme value counts only by its rank, so how far out it is matters much less than it would in a $t$-test.
 
 ```{r}
 lead_diff <- lead - 200
@@ -600,7 +600,9 @@ knitr::kable(
 )
 ```
 
-Only one difference is positive, the 410 sample's $+210$, and it has rank 10. So $V = 10$.
+Only one difference is positive, the 308 sample's $+108$, and it has rank 9. So $V = 9$.
+
+With 10 samples the ranks add up to $1 + 2 + \cdots + 10 = 55$, which is $n(n+1)/2$. $V$ can run from 0, if every sample is below 200, to 55, if every sample is above. If the median were at 200 ppm, $V$ would average half of 55, or 27.5. Our 9 is well below that average. As a check on the arithmetic, the ranks of the negative differences add up to 46, and $9 + 46 = 55$.
 
 ```{r}
 #| echo: true
@@ -621,13 +623,13 @@ knitr::kable(
 
 ```{r}
 #| label: fig-6lead-null
-#| fig-cap: "Exact null distribution of the signed-rank statistic V, from all 1,024 equally likely sign patterns of the 10 ranked lead differences. The test is one-tailed, so the 5% rejection region is in the lower tail only. The observed V = 10 equals the critical value, so it is in the rejection region."
-#| fig-alt: "Histogram of the 1,024 values of V from every possible sign pattern, bell-shaped and centered near 27.5, ranging from 0 to 55. Bars at or below 10 are shaded red, with a red vertical line labeled crit equals 10, solid up to the top of the bars beside it and thin dashed above. A lime-green dotted line marks the observed V of 10, on the critical line."
+#| fig-cap: "Exact null distribution of the signed-rank statistic V, from all 1,024 equally likely sign patterns of the 10 ranked lead differences. The test is one-tailed, so the 5% rejection region is in the lower tail only. The observed V = 9 is below the critical value of 10, so it is in the rejection region."
+#| fig-alt: "Histogram of the 1,024 values of V from every possible sign pattern, bell-shaped and centered near 27.5, ranging from 0 to 55. Bars at or below 10 are shaded red, with a red vertical line labeled crit equals 10, solid up to the top of the bars beside it and thin dashed above. A lime-green dotted line marks the observed V of 9, just inside the red region."
 
 lead_null <- apply(expand.grid(rep(list(0:1), 10)), 1, function(s) sum(lead_rank[s == 1]))
 v_vals <- sort(unique(lead_null))
 lead_crit <- max(v_vals[sapply(v_vals, function(v) mean(lead_null <= v)) <= .05])
-p_exact_lead <- mean(lead_null <= 10)
+p_exact_lead <- mean(lead_null <= 9)
 edge <- lead_crit + 0.5
 top <- max(table(lead_null))
 bar_h <- max(sum(lead_null == lead_crit), sum(lead_null == lead_crit + 1))
@@ -640,32 +642,22 @@ ggplot(tibble(V = lead_null, region = lead_null <= lead_crit), aes(x = V, fill =
   annotate("segment", x = edge, xend = edge, y = bar_h, yend = top * 1.08,
            colour = "red", linetype = "dashed", linewidth = 0.6) +
   annotate("text", x = edge, y = top * 1.13, label = paste0("crit = ", lead_crit), colour = "red", size = 3.8) +
-  annotate("segment", x = 10, xend = 10, y = 0, yend = top * 0.9,
+  annotate("segment", x = 9, xend = 9, y = 0, yend = top * 0.9,
            colour = "limegreen", linetype = "dotted", linewidth = 1.6) +
-  annotate("text", x = 9.2, y = top * 0.95, label = "observed\nV = 10",
+  annotate("text", x = 8.2, y = top * 0.95, label = "observed\nV = 9",
            colour = "#1E9E1E", hjust = 1, size = 3.6, lineheight = 0.9) +
   labs(x = "V (sum of positive ranks)", y = "Number of sign patterns (out of 1,024)")
 ```
 
-A $V$ of 10 or less comes from `r sum(lead_null <= 10)` of the 1,024 patterns, so the exact one-tailed $p$ is `r sum(lead_null <= 10)`/1,024 = `r sprintf("%.3f", p_exact_lead)`, the value R reported. The critical value is `r lead_crit`, so the observed $V$ is in the rejection region, and the test rejects $H_0$. The sample median is `r median(lead)` ppm, `r 200 - median(lead)` ppm under the screening level, and the test supports a median lead level below 200 ppm.
+A $V$ of 9 or less comes from `r sum(lead_null <= 9)` of the 1,024 patterns, so the exact one-tailed $p$ is `r sum(lead_null <= 9)`/1,024 = `r sprintf("%.3f", p_exact_lead)`, the value R reported. The critical value is `r lead_crit`, so the observed $V$ is in the rejection region, and the test rejects $H_0$. The sample median is `r median(lead)` ppm, `r 200 - median(lead)` ppm under the screening level, and the test supports a median lead level below 200 ppm.
 
 This null distribution did not assume that lead in soil is normal. It used the 10 ranks and the 50/50 sign rule. That rule holds for every rank only if the values are symmetric around 200 ppm under $H_0$, which is the test's one shape assumption.
 
-**Step 3: decide what the result does and does not say.** The signed-rank result says the *median* sample is below 200 ppm. It does not say the whole lot is below 200 ppm. One sample is more than twice the screening level, and the test does not change that. Which center matters, the median or the mean, depends on the decision. If the decision depends on average exposure across the lot, the mean is the quantity to test, and a high sample raises the mean.
+**Step 3: decide what the result does and does not say.** The signed-rank result says the *median* sample is below 200 ppm. It does not say the whole lot is below 200 ppm. One sample is 308 ppm, well over the screening level, and the test does not change that.
 
-We can check the mean with a one-sided 95% confidence interval. The intervals so far had a lower and an upper end, with 2.5% in each tail. The owners only need to rule out a mean of 200 ppm or more, so here we compute only the upper end and put the whole 5% in that tail. The sample mean is `r sprintf("%.1f", mean(lead))` ppm, with $s = `r sprintf("%.1f", sd(lead))`$ ppm. The owners need to show that the mean is below 200, so the useful number is the highest mean that is still consistent with the data. With the one-tailed critical value for $df = 9$, 1.83, that upper limit is
+In these roughly symmetric data the median (171 ppm) and the mean (171.4 ppm) are nearly the same. In skewed data they can be far apart. If a decision depends on average exposure across a lot, the mean is the quantity to test.
 
-$$\bar{x} + t_{crit} \cdot \frac{s}{\sqrt{n}} = 190.9 + 1.83 \times \frac{80.8}{\sqrt{10}} \approx 238 \text{ ppm}.$$
-
-The upper limit is well above 200 ppm, so these samples do not show that the mean is below the screening level. The calculation relies on the same normality assumption as the $t$-test, so with these data 238 is a rough figure.
-
-A sample like the 410 needs follow-up whatever the test says, for example more samples around where it was collected. Ranking reduced its effect on the test, but the sample is still in the data. Dropping it because it looks like an outlier would hide the one result on the lot that most needs a second look.
-
-```{r}
-lead_t <- t.test(lead, mu = 200, alternative = "less")
-```
-
-**If we had skipped the check.** If we had incorrectly run the one-sample $t$-test on these data, it would have given $t(9) = `r sprintf("%.2f", lead_t$statistic)`$ and a one-tailed $p$ of `r sprintf("%.3f", lead_t$p.value)`. The 410 sample counts at full size in both the mean and $s$. With all 10 samples, $s = `r sprintf("%.1f", sd(lead))`$ ppm, and the other nine alone have $s = `r sprintf("%.1f", sd(lead[lead != 410]))`$ ppm. A larger $s$ makes the standard error larger, and that pulls $t$ toward 0.
+A sample like the 308 needs follow-up whatever the test says, for example more samples around where it was collected. Ranking reduced its effect on the test, but the sample is still in the data. Dropping it because it looks like an outlier would hide the one result on the lot that most needs a second look.
 
 @tbl-6card-signedrank summarizes the Wilcoxon signed-rank test.
 
@@ -695,6 +687,12 @@ lead_t <- t.test(lead, mu = 200, alternative = "less")
 +----------------+------------------------------------------------------------------------------------+
 
 : Summary of the Wilcoxon signed-rank test. {#tbl-6card-signedrank tbl-colwidths="[20,80]"}
+
+::: {.callout-important title="Results reporting: Wilcoxon signed-rank test"}
+A signed-rank write-up gives the direction and the median, $V$, $p$, and the number of nonzero values.
+
+> Median lead was 171 ppm, 29 ppm below the 200 ppm screening level, one-tailed Wilcoxon signed-rank $V = 9$, $p = 0.032$, $n = 10$. One sample measured 308 ppm.
+:::
 
 ## Categorical data: the chi-square tests {#sec-6chisquare}
 
@@ -864,5 +862,5 @@ A goodness-of-fit write-up gives the observed counts, the pattern they were comp
 -   **Report the effect in its units, with its CI.** The highway mean was 11 dB above the guideline, 95% CI for the mean [48.18, 73.82] dB. The result was not significant, and an interval that wide leaves the question open. "Not significant" does not show that the area meets the guideline.
 -   **The tail choice changes $p$ for the same data.** For the highway noise example, $t(9) = 1.94$ gives a one-tailed $p$ of 0.042 and a two-tailed $p$ of 0.084. Decide which you need before seeing the result, using the rule from Sections [-@sec-4whichtail] and [-@sec-5tails].
 -   **Every curve is a shortcut.** The $t$ and chi-square curves approximate null distributions we could build by simulation, and each is accurate only under its conditions. For $t$ that is normality, and for chi-square it is large enough expected counts. A rank-based test skips the curve and lists every arrangement of the ranks instead.
--   **Check the assumption first, then choose the test.** When the outcome is too far from normal to trust $t$, the Wilcoxon signed-rank test ranks each value's distance from the reference value. In the lead example, the histogram showed one sample at 410 ppm, far from the other nine, so we ran the signed-rank test, which gave $p = 0.042$. The 410 sample counted only as the top rank. It still needed follow-up.
+-   **Check the assumption first, then choose the test.** When the outcome is too far from normal to trust $t$, the Wilcoxon signed-rank test ranks each value's distance from the reference value. In the lead example, the histogram showed samples at 38 and 308 ppm, far from the other eight, so we ran the signed-rank test, which gave $p = 0.032$. The two extreme samples counted only by their ranks. The 308 sample still needed follow-up.
 -   **Goodness of fit compares counts with a stated pattern.** The chi-square goodness-of-fit test takes one categorical variable and asks whether its observed counts match the counts the pattern predicts.
