@@ -231,6 +231,8 @@ With 5 caves per group, a difference of at least 1 bat is ordinary. Chance alone
 **Still probability, model → data.** The chance window starts from a world we chose, every cave at the same infection rate, and shows the differences that world produces. The 1-bat and 6-bat results above are hypothetical, used to show what the window can tell us. No real study's data have entered yet.
 :::
 
+**Building a window from real data.** We could rerun the survey because we chose the 40% infection rate. In a real study the rate is unknown, and all you have are the 10 counts you collected. You can still build a chance window by reshuffling them. Split the 10 counts at random into two groups of 5, record the difference between the group means, and repeat many times. If the group labels have nothing to do with infection, your actual split is just one of these random splits, so you can compare its difference with the window. With only 10 values there are 252 ways to choose which 5 go in Group A, so the window is a rough picture. @sec-7mww uses the same idea with ranks.
+
 ## Chance vs. not chance
 
 Where to draw the line between "chance could have" and "chance didn't" is a judgment call. The window tells us what chance can do, but it does not tell us where that line goes.
@@ -273,11 +275,11 @@ Across the 10,000 replications, chance produced differences from about `r round(
 
 - **Chance (gray).** Chance produced differences like this routinely, so there is no reason for suspicion.
 - **Ambiguous (gold).** The gold zones are the edges of what chance produced. Chance *can* produce differences this large, but rarely, so chance is unlikely here but not ruled out.
-- **Not chance (red).** Chance never produced a difference this large in 10,000 replications, which gives grounds to suspect something beyond sampling error.
+- **Not chance (red).** Chance never produced a difference this large in 10,000 replications, which gives grounds to suspect something beyond sampling error. A difference this large is still possible by chance, but it is very rare.
 
 ### How rare is rare enough?
 
-Environmental scientists already describe rarity with the **100-year flood**. A 100-year flood is a flood with about a 1-in-100 chance of happening in any given year. It does not arrive once a century on a schedule. @tbl-4flood follows that chance over a 30-year mortgage and sets it beside a much rarer flood, one with a 1-in-10,000 annual chance. The second column is $1 - (1 - \text{annual chance})^{30}$, the chance that at least one of the 30 years has the flood.
+Environmental scientists already describe rarity with the **100-year flood**. A 100-year flood is a flood with about a 1-in-100 chance of happening in any given year. It does not arrive once a century on a schedule. @tbl-4flood follows that chance over a 30-year mortgage and sets it beside a much rarer flood, one with a 1-in-10,000 annual chance. The second column is $1 - (1 - \text{annual chance})^{30}$, the chance that at least one of the 30 years has the flood. For the 1-in-100 flood, the chance of no flood in one year is $1 - 0.01 = 0.99$. If the years are independent (@sec-3independence), the chance of no flood in 30 years in a row is $0.99^{30} = 0.74$. The only other possibility is at least one flood, so its chance is $1 - 0.74 = 0.26$.
 
 ```{r}
 #| label: tbl-4flood
@@ -303,7 +305,7 @@ The flood arithmetic applies to this line too. Suppose a monitoring program runs
 
 ### The null and alternative hypotheses {#sec-4hypotheses}
 
-The chance window described a world where nothing but chance is at work. A formal test gives that world a name.
+The chance window described a world where nothing but chance is at work. A formal test calls that world the null hypothesis, $H_0$.
 
 Comparing two groups needs the tests in @sec-twosample. From here on we compare a single sample against a specific value, such as a regulatory limit or a historical average. Later in this chapter, for example, a county compares its average daily PM2.5 with its target of 12 µg/m³.
 
@@ -328,13 +330,15 @@ We can check the shortcut on the bat histogram. The blue dot-dash curve drawn ov
 | Idea | Simulation (bat example) | Formal test |
 |-------------|------------------------------|-----------------|
 | What chance alone produces | Histogram of 10,000 mean differences (@fig-4histdiffbat) | Sampling distribution of the sample mean under $H_0$ |
+| Center | 0, no difference between the groups | $\mu_0$, the reference value |
+| Spread | The spread of the 10,000 simulated differences | The standard error, $\sigma/\sqrt{n}$ |
 | Where the line is drawn | Gold and red edges, set by eye | Critical values, set by $\alpha$ |
 | How rare our result is | Count of replications at least as extreme (0 of 10,000 for a 6-bat difference) | $p$-value |
 | Verdict | Inside or outside the window | Reject or fail to reject $H_0$ |
 
 : The simulated chance window and the formal test it turns into. {#tbl-4sim-formal}
 
-The bat histogram shows differences between two group means, and the formal test in this chapter uses a single sample mean. In both, an observed result is compared with what chance alone produces under $H_0$.
+The bat histogram shows differences between two group means, and the formal test in this chapter uses a single sample mean. In both, an observed result is compared with what chance alone produces under $H_0$. The chance window was centered on 0 because "no difference between the groups" is a difference of 0. In a one-sample test, "no effect" means that the population mean equals $\mu_0$, so the curve is centered there.
 
 The normal-curve shortcut works only when the sampling distribution of the sample mean is close to normal. A test uses that sampling distribution, and the population itself does not have to be normal. That distribution is close to normal once the sample is large enough, whatever the population's shape (the central limit theorem). With a small sample, it is normal only if the population is roughly normal. The first check is the sample's histogram, which should show no strong skew and no extreme outliers, and @sec-6assumptions adds more. When the checks fail, the nonparametric tests in @sec-6nonparametric take over.
 
@@ -493,16 +497,21 @@ print(p3 + coord_cartesian(xlim = c(-4.5, 4.5), ylim = c(0, 0.45)))
 **The switch to statistics, data → model.** Steps 1 and 2 came from $H_0$, a model we proposed. Step 3 starts from the sample we actually have and works back toward the population it came from.
 :::
 
-**3. The sample's picture of the truth.** We never see the true population, but we do have a sample. The **estimated population distribution** is a normal curve centered at the sample mean, $\bar{x}$, with the sample's standard deviation, $s$, as its spread. It is our best picture of the true population. With a representative sample, the two line up closely, as the dark-green dashed and orange curves do in @fig-4key.perfectly_representative_sample.
+**3. The sample's picture of the truth.** We never see the true population, but we do have a sample. The **estimated population distribution** is a normal curve centered at the sample mean, $\bar{x}$, with the sample's standard deviation, $s$, as its spread. It is our best picture of the true population. With a representative sample, the two line up closely, as the dark-green dashed and orange curves do in @fig-4key.perfectly_representative_sample. Each gray dot is one reading. The dots spread out around $\bar{x}$ by about $s$, and they follow the wide curve. The narrower curve in step 4 describes means of samples, so single readings do not follow it.
 
 ```{r}
 #| label: fig-4key.perfectly_representative_sample
 #| fig-height: 2.52
-#| fig-cap: 'A representative sample: the estimated population distribution, built from the sample, lines up closely with the true population distribution.'
-#| fig-alt: "Two wide bell curves nearly on top of one another, the solid orange true population and the dark-green dashed estimated population, with a lime-green dotted line labeled x-bar at the center of the estimated population."
+#| fig-cap: 'A representative sample: the estimated population distribution, built from the sample, lines up closely with the true population distribution. Each gray dot is one reading in the sample.'
+#| fig-alt: "Two wide bell curves nearly on top of one another, the solid orange true population and the dark-green dashed estimated population, with a lime-green dotted line labeled x-bar at the center of the estimated population. Gray dots along the baseline, one per reading, are stacked most thickly near x-bar and thin out toward both sides."
 #| out-width: "100%"
 
 p4 <-  plot_distributions(null_mean=0.5, null_sd=1, sample_mean=0.52, sample_sd=0.3, inferred_mean=0.52, inferred_sd=1, true_mean=0.54, true_sd=1, show_ci = FALSE, show_samp = FALSE, show_null = FALSE, show_xbar = TRUE, y_top = 0.53)  # wide curves only: crop the empty space, same scale
+
+# The sample itself: 24 readings with mean close to x-bar and SD close to s, stacked where values repeat
+readings <- round((qnorm(ppoints(24)) + 0.52) / 0.25) * 0.25
+dots <- data.frame(x = readings, y = 0.014 + 0.03 * (ave(readings, readings, FUN = seq_along) - 1))
+p4 <- p4 + geom_point(data = dots, aes(x, y), colour = "grey45", size = 2)
 print(p4)
 
 ```
@@ -676,6 +685,16 @@ All three routes use the same two numbers, the distance $\bar{x} - \mu_0$ and th
 
 3.  **$p$-value.** Compute the $p$-value for your observed statistic under $H_0$ and compare to $\alpha$. Reject $H_0$ if $p<\alpha$.
 
+At $\alpha = 0.05$, two-tailed, all three routes ask one question: is $\bar{x}$ more than 1.96 standard errors away from $\mu_0$? If the answer is yes, reject $H_0$.
+
+| Route | How it asks the question |
+|:-----------|:------------------------------------------------|
+| Critical value | Is $z$ beyond $\pm 1.96$? |
+| Confidence interval | Is $\mu_0$ outside $\bar{x} \pm 1.96\,SE$? |
+| $p$-value | Is the area beyond the observed statistic, in both tails, less than 0.05? |
+
+For a two-tailed $z$-test at the same $\alpha$, the answers always match. If yours do not, look for an arithmetic error.
+
 The numbers in this example are invented. A county averages daily PM2.5 over $n = 36$ days and gets $\bar{x} = 14.1$ µg/m³. The county's target is $\mu_0 = 12$, and $\sigma = 6$ is treated as known. The test is two-tailed because the county would act on a difference in either direction. A mean above the target would call for new pollution controls, and a mean below it would make the county eligible for a clean-air grant. The code below works out what each route needs, with `qnorm()` for the critical value and `pnorm()` for the $p$-value.
 
 ```{r}
@@ -706,6 +725,8 @@ The critical-value route gives only a decision at $\alpha$, reject. The confiden
 Critical values come from the sampling distribution of the sample mean under $H_0$, built in @fig-4key.null_to_sampling.
 
 @fig-4rejection-region draws it for the PM2.5 example, a two-tailed test at $\alpha = 0.05$, marked off in standard errors from $\mu_0$. The red lines are the critical values, 1.96 standard errors on either side of $\mu_0$. The value 1.96 is `qnorm(0.975)`, the 97.5th percentile of the standard normal, which leaves 2.5% in the upper tail (@sec-3normal). They cut off the most extreme 5% of the curve, 2.5% in each tail, and those shaded tails are the rejection regions. The county's $\bar{x} = 14.1$ is `r sprintf("%.2f", z_pm)` standard errors above $\mu_0 = 12$, inside the right-hand rejection region. Counting that distance in standard errors is exactly the test statistic from @tbl-4routes, $z = (\bar{x} - \mu_0)/SE = `r sprintf("%.2f", z_pm)`$.
+
+You can also write the critical values in the units of the data, $\mu_0 \pm 1.96\,SE$. For the PM2.5 example they are $12 \pm 1.96(1.0)$, or 10.04 and 13.96 µg/m³. Any sample mean below 10.04 or above 13.96 leads to rejecting $H_0$, and 14.1 is above 13.96.
 
 Decision rule:
 
@@ -875,7 +896,7 @@ $$p = P(\text{a statistic at least this extreme} \mid H_0 \text{ is true})$$
 
 To the right of the bar is what you have assumed, that $H_0$ is true. To the left are the data.
 
-**Flipping the bar gives a different probability.** In the stream example in @sec-3conditional, flipping the two sides of the bar turned $P(\text{exceed} \mid \text{heavy rain}) = 0.60$ into $P(\text{heavy rain} \mid \text{exceed}) = 0.30$. Here, it is tempting to read $p = `r sprintf("%.3f", p_pm)`$ as "a `r sprintf("%.1f", 100 * p_pm)`% chance the null is true." That is a different conditional probability, and a test cannot give it to you:
+**Flipping the bar gives a different probability.** If it is raining, the ground is almost certainly wet, so $P(\text{wet ground} \mid \text{rain})$ is close to 1. If the ground is wet, it may have rained, or someone may have run a sprinkler, so $P(\text{rain} \mid \text{wet ground})$ is lower. In the stream example in @sec-3conditional, flipping the two sides of the bar turned $P(\text{exceed} \mid \text{heavy rain}) = 0.60$ into $P(\text{heavy rain} \mid \text{exceed}) = 0.30$. Here, it is tempting to read $p = `r sprintf("%.3f", p_pm)`$ as "a `r sprintf("%.1f", 100 * p_pm)`% chance the null is true." That is a different conditional probability, and a test cannot give it to you:
 
 | Probability | What it means | Does a test give it? |
 |----------------|------------------------------------|---------|
@@ -902,7 +923,7 @@ p9_pm  <- 2 * pnorm(-abs(z9_pm))
 ci9_pm <- xbar_pm + c(-1, 1) * crit_pm * se9_pm
 ```
 
-**Failing to reject does not show that the county meets its target.** Suppose the county had measured only 9 days and gotten the same mean, 14.1 µg/m³. Assume daily readings are close to normal, so the $z$ test still works with so few days. The standard error is now $6/\sqrt{9} = `r sprintf("%.1f", se9_pm)`$, so $z = `r sprintf("%.2f", z9_pm)`$, $p = `r sprintf("%.2f", p9_pm)`$, and the 95% CI is [`r sprintf("%.2f", ci9_pm[1])`, `r sprintf("%.2f", ci9_pm[2])`] µg/m³. We fail to reject $H_0$. The interval crosses the target, like the one for the second river in @sec-3ci. The sample mean is still `r sprintf("%.1f", xbar_pm - mu0_pm)` µg/m³ over the target, and a true mean of 18 is as consistent with these data as a true mean of 10.2. The only thing that changed is the number of days, so "we failed to reject" cannot be reported as "the county meets its target."
+**Failing to reject does not show that the county meets its target.** Suppose the county had measured only 9 days and gotten the same mean, 14.1 µg/m³. Assume daily readings are close to normal, so the $z$ test still works with so few days. The standard error is now $6/\sqrt{9} = `r sprintf("%.1f", se9_pm)`$, so $z = `r sprintf("%.2f", z9_pm)`$, $p = `r sprintf("%.2f", p9_pm)`$, and the 95% CI is [`r sprintf("%.2f", ci9_pm[1])`, `r sprintf("%.2f", ci9_pm[2])`] µg/m³. We fail to reject $H_0$. The interval crosses the target, like the one for the second river in @sec-3ci. The sample mean is still `r sprintf("%.1f", xbar_pm - mu0_pm)` µg/m³ over the target, and only the number of days changed. With 9 days, the interval includes the target of 12 and also means as high as 18, which is 6 µg/m³ over the target. The data cannot tell those apart, so "we failed to reject" cannot be reported as "the county meets its target."
 
 The two figures below use invented samples, one far from $\mu_0$ and one close to it, to show each outcome of a two-tailed test.
 
@@ -1081,7 +1102,16 @@ grid.arrange(
 
 At $\alpha = 0.05$, a one-tailed test's critical value is 1.645 instead of 1.96, so it *rejects on less evidence, but only in the direction you named in advance*. If the effect goes the other way, a one-tailed test cannot detect it at all, however large it is. Most studies should not give that up, because a result in the unexpected direction is often the most useful thing a study finds.
 
-The first condition protects your error rate. Picking the tail afterward, because it gives the smaller $p$-value, makes your actual chance of a Type I error, rejecting a true $H_0$, higher than the $\alpha$ you report.
+Suppose a sample mean lands 1.85 standard errors above $\mu_0$.
+
+| Test | Critical value | $p$ | Decision |
+|:-----------------------|:-------------|:------|:----------------|
+| Two-tailed | $\pm 1.96$ | 0.064 | Fail to reject |
+| One-tailed, $H_a:\ \mu > \mu_0$ | 1.645 | 0.032 | Reject |
+
+The data are the same and the decisions differ.
+
+Choosing the direction before you see the data protects your error rate. Picking the tail afterward, because it gives the smaller $p$-value, makes your actual chance of a Type I error, rejecting a true $H_0$, higher than the $\alpha$ you report.
 
 ## Chapter Summary
 
