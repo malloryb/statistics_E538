@@ -80,7 +80,7 @@ Gosset set out to measure how much extra uncertainty small samples add. He deriv
 
 We often compare a sample mean to a reference (drinking-water standard, historical average) or compare two conditions (before/after, site A vs site B). A $t$-test asks whether the observed difference is larger than we would expect from sampling variation alone, given $n$ and the variability in the data. @sec-errors-power added two questions to every test: how large the effect is, and whether the design had the power to detect it. Both carry over to the $t$-tests here.
 
-This chapter works with one sample. When the outcome is a measurement, the **one-sample $t$-test** compares the sample mean to a reference value ($\mu_0$). When the data are too far from normal to trust the $t$-test, a rank-based test asks the same question without assuming normality. When the outcome is a category, the chi-square goodness-of-fit test compares the count in each category with a stated pattern.
+This chapter works with one sample. When the outcome is a measurement, the **one-sample $t$-test** compares the sample mean to a reference value ($\mu_0$). When the data are too far from normal to trust the $t$-test, a rank-based test compares the median to the reference value without assuming normality. When the outcome is a category, the chi-square goodness-of-fit test compares the count in each category with a stated pattern.
 
 @sec-twosample compares two conditions with the same three kinds of test. A paired design measures the same units twice, and its test is a one-sample test on the differences, so it builds directly on this chapter. An independent design compares two groups of different units.
 
@@ -171,7 +171,7 @@ p_lin / p_log
 
 ```
 
-@fig-6-z-vs-t-linear-log plots the normal curve with the $t$ curves for 2 and 10 degrees of freedom. In the top panel the curves look almost the same. The bottom panel puts the vertical axis on a log scale, which makes the small tail probabilities easier to see, and there the $t$ curve for 2 degrees of freedom sits well above the normal curve in both tails.
+There is a separate $t$ curve for each sample size, labeled by its **degrees of freedom** ($df$). For one sample, $df = n - 1$, so a sample of 3 has 2 degrees of freedom and a sample of 11 has 10. @fig-6-z-vs-t-linear-log plots the normal curve with the $t$ curves for 2 and 10 degrees of freedom. In the top panel the curves look almost the same. The bottom panel puts the vertical axis on a log scale, which makes the small tail probabilities easier to see, and there the $t$ curve for 2 degrees of freedom sits well above the normal curve in both tails.
 
 ```{r}
 #| label: fig-6fattertails
@@ -204,22 +204,22 @@ ggplot(tails_df, aes(x, density)) +
 @fig-6fattertails shades the values beyond $\pm 1.96$, the critical values for $z$. Under the normal curve, 5% of values fall there. Under a $t$ curve, more do, 8% with 9 degrees of freedom and 19% with 2. A $t$-test that used 1.96 as its cutoff would therefore reject a true $H_0$ too often. To keep that share at 5%, the critical values for $t$ have to be farther out, $\pm 2.26$ with 9 degrees of freedom and $\pm 4.30$ with 2.
 
 ::: {.callout-tip title="Tip: When is $z$ appropriate?"}
-If the population SD $\sigma$ is known *and* the sampling distribution of the sample mean is (approximately) normal, use $z$. In practice, $\sigma$ is rarely known, so we use $t$ with $s$ and $df=n-1$ (degrees of freedom, defined in the next section).
+If the population SD $\sigma$ is known *and* the sampling distribution of the sample mean is (approximately) normal, use $z$. In practice, $\sigma$ is rarely known, so we use $t$ with $s$ and $df=n-1$. The choice depends on whether $\sigma$ is known, and sample size does not enter into it. When $s$ estimates $\sigma$, use $t$ at any $n$. With a large $n$ the two give nearly the same answer.
 :::
 
 ### Degrees of freedom {#sec-6df}
 
-@fig-6-z-vs-t-linear-log drew a different $t$ curve for each value of the **degrees of freedom**, $df$. The degrees of freedom are the number of values still free to vary once something has been estimated from the data. The $df$ is also the number in parentheses whenever a $t$-test is reported, as in $t(9) = 1.94$.
+@fig-6-z-vs-t-linear-log drew a different $t$ curve for each value of $df$. The degrees of freedom are the number of values still free to vary once something has been estimated from the data. The $df$ is also the number in parentheses whenever a $t$-test is reported, as in $t(9) = 1.94$.
 
 For one-sample and paired $t$-tests, $df = n-1$. A sample of 10 has $df=9$.
 
-Consider three numbers with a mean of 2. Three numbers with a mean of 2 must add up to $3 \times 2 = 6$. Pick the first two freely, say 51 and $-3$. They add up to 48, so the third number has to be
+Consider three numbers with a mean of 10. They must add up to $3 \times 10 = 30$. Pick the first two freely, say 7 and 13. They add up to 20, so the third number has to be
 
-$$x_3 = 6 - (51 + (-3)) = 6 - 48 = -42.$$
+$$x_3 = 30 - (7 + 13) = 30 - 20 = 10.$$
 
 Two of the three numbers were free to vary, and the third was not. That's $df=n-1=2$ for three numbers.
 
-In a $t$-test, the mean is the thing estimated, and the $df$ tells you how much information is left for estimating the spread, $s$. With few degrees of freedom, $s$ can be well above or below $\sigma$, so the $t$ curve has the heavier tails described earlier in this chapter. As $df$ grows, $s$ settles close to $\sigma$ and the $t$ curve approaches the normal. Each $df$ therefore gets its own $t$ curve.
+In a $t$-test, the mean is the thing estimated, and the $df$ tells you how much information is left for estimating the spread, $s$. To count the degrees of freedom, take the number of values and subtract the number of estimates the spread is measured around. Each of those estimates fixes one value. Here $s$ is measured around one mean, so $df = n - 1$. With few degrees of freedom, $s$ can be well above or below $\sigma$, so the $t$ curve has the heavier tails described earlier in this chapter. As $df$ grows, $s$ settles close to $\sigma$ and the $t$ curve approaches the normal. Each $df$ therefore gets its own $t$ curve.
 
 ```{r}
 # How often |t| > 2 when H0 is true, for samples of 10 and of 101
@@ -246,6 +246,28 @@ For two-tailed tests at $\alpha = 0.05$, the critical values (@sec-inference) ar
 **Rule of thumb.** Under $H_0$, $|t|$ beyond about 2 happens about 5% of the time once $df$ is 30 or more.
 
 If the observed $t$ falls beyond the critical values, reject $H_0$.
+
+### Reading a $t$ table
+
+Before software, critical values came from a printed table. @tbl-6ttable is a short one.
+
+| $df$ | One tail 0.05 (two tails 0.10) | One tail 0.025 (two tails 0.05) |
+|:-----------------|:------------------------------:|:-------------------------------:|
+| 5 | 2.015 | 2.571 |
+| 9 | 1.833 | 2.262 |
+| 15 | 1.753 | 2.131 |
+| 20 | 1.725 | 2.086 |
+| 24 | 1.711 | 2.064 |
+| 30 | 1.697 | 2.042 |
+| Very large ($z$) | 1.645 | 1.960 |
+
+: Critical values of $t$. {#tbl-6ttable tbl-colwidths="[24,38,38]"}
+
+-   **The row is $df$.** A sample of 10 uses row 9.
+-   **The column is $\alpha$, for one tail or two.** A one-tailed 0.05 test and a two-tailed 0.10 test share a column, because both put 5% in a single tail.
+-   **The table lists only positive values.** A two-tailed test uses $\pm t_{crit}$, and a lower-tailed test uses $-t_{crit}$.
+
+A table gives a decision, $p < 0.05$ or $p > 0.05$. Software gives the exact $p$. In R, `qt(0.975, df = 9)` returns the two-tailed critical value.
 
 ### $t$ when $H_0$ is true
 
@@ -339,7 +361,9 @@ And $t$ is the difference between the sample mean (`r round(x,2)` dB) and the re
 
 $$t = \frac{\bar{x}-\mu_0}{SE_{\bar{x}}} = \frac{`r round(x,2)`-50}{`r round(SE,2)`} = `r round(tt$statistic,2)`$$
 
-We can confirm this with a single R command:
+A $t$ of 1.94 means the sample mean is 1.94 standard errors above the guideline. The standard error is the size of gap that chance alone typically produces, so a $|t|$ near 1 is common when $H_0$ is true, and a $|t|$ past the critical value is rare.
+
+We can confirm the calculation with a single R command:
 
 ```{r}
 #| echo: true
@@ -355,6 +379,21 @@ t.test(sound_db, mu = 50)
 
 "Not significant" does not mean the area meets the guideline. The estimated exceedance is `r round(x,0) - 50` dB, and the confidence interval says the true mean could be as low as about `r round(ci_lo)` dB, just under the guideline, or as high as about `r round(ci_hi)` dB, well over it. Ten sites with this much variation cannot tell those possibilities apart, so the question stays open until more sites are measured.
 
+**What $n$ changes.** Suppose the mean waste diversion rate in a sample of towns is 47%, with $s = 4$ percentage points, and the state target is 45%. @tbl-6what-n-changes tests the same 2-point gap at two sample sizes.
+
+|  | $n = 25$ | $n = 9$ |
+|:-----------|:-----------------------|:-----------------------|
+| $df$ | 24 | 8 |
+| $SE$ | $4/\sqrt{25} = 0.80$ | $4/\sqrt{9} = 1.33$ |
+| $t$ | $2/0.80 = 2.50$ | $2/1.33 = 1.50$ |
+| $t_{crit}$ | $\pm 2.064$ | $\pm 2.306$ |
+| 95% CI | [45.35, 48.65] | [43.93, 50.07] |
+| Decision | Reject $H_0$ | Fail to reject $H_0$ |
+
+: The same gap and SD tested at two sample sizes. {#tbl-6what-n-changes}
+
+The gap and the SD are the same in both columns. The smaller sample has a larger standard error, which makes $t$ smaller, and fewer degrees of freedom, which moves the critical value out.
+
 **A mean below the limit does not show compliance.** Suppose a monitoring report on a site with 6 wells says the following.
 
 > Mean nitrate was 8.6 mg/L. It did not differ significantly from the 10 mg/L limit, $t(5) = -1.43$, $p = 0.212$, 95% CI [6.08, 11.12] mg/L. The site is therefore in compliance.
@@ -365,7 +404,7 @@ The report's last sentence does not follow from its numbers. The sample mean is 
 
 ### Getting $p$-values for $t$
 
-Older textbooks printed $p$-values for $t$ in a table at the back of the book. Today software gives them directly. In R, the function is `pt()`. For the highway noise example, `pt(1.94, df = 9, lower.tail = FALSE)` returns 0.042, the area above $t = 1.94$. For a two-tailed test, double it. You'll practice this in lab, both with software and by simulation.
+Software gives the exact $p$-value for a $t$. In R, the function is `pt()`. For the highway noise example, `pt(1.94, df = 9, lower.tail = FALSE)` returns 0.042, the area above $t = 1.94$. For a two-tailed test, double it. You'll practice this in lab, both with software and by simulation.
 
 Software needs two things from you to compute a $p$-value: the degrees of freedom, which you already have, and whether the test is one-tailed or two-tailed, which comes next.
 
@@ -436,7 +475,7 @@ Every test in this book has assumptions. Assumptions are conditions that need to
 
 **The universal assumptions.** Every test in this book, including the nonparametric tests in @sec-6nonparametric, makes two universal assumptions. First, the observations are independent, so knowing one observation's value tells you nothing about another's (the definition in @sec-3independence, applied to data). In a paired design, the pairs are the observations. Second, the data come from a sound study design, meaning a fair sample that does not systematically favor certain values. Because they apply everywhere, we won't list them test by test from here on. When an exam or homework question asks you to "list the assumptions of this test," it means the test-specific assumptions below.
 
-**Test-specific assumptions.** These come from how a particular test's math works, and they differ test to test. For the one-sample and paired $t$-tests, the specific assumption is approximate normality of the outcome itself (one-sample) or of the difference scores (paired). The $t$ distribution we've been using to get $p$-values is *derived* assuming the population is normal, which makes the sample mean normally distributed too. When the population is far from normal, the $p$-value may not be the true probability of a result this extreme under $H_0$.
+**Test-specific assumptions.** These come from how a particular test's math works, and they differ test to test. For the one-sample and paired $t$-tests, the specific assumption is approximate normality. For one sample, the outcome itself should be roughly normal. For a paired design, each unit's difference between its two measurements should be. The $t$ distribution we've been using to get $p$-values is *derived* assuming the population is normal, which makes the sample mean normally distributed too. When the population is far from normal, the $p$-value may not be the true probability of a result this extreme under $H_0$.
 
 **Whether non-normality matters depends on $n$.** With a large sample, the sampling distribution of the sample mean tends toward normal even when individual observations are skewed (the central limit theorem), so the $t$-test's $p$-values stay close to correct. Much environmental field data comes from small samples that are also skewed. Examples include a handful of expensive water samples, a short list of monitoring wells, or the five plots you had time to visit in a season. A $t$-test's answer becomes questionable when the sample is small and the data are also non-normal.
 
@@ -469,7 +508,7 @@ Every test in this book has assumptions. Assumptions are conditions that need to
 ::: {.callout-important title="Results reporting: one-sample t-test"}
 A one-sample write-up gives the effect and its direction in plain language, the test statistic with its df, $p$, and the 95% CI for the effect. It can also add Cohen's $d$, which for one sample is $(\bar{x} - \mu_0)/s$. For the highway noise example, Cohen's $d = 11/17.92 = `r sprintf("%.2f", (x - 50)/s)`$.
 
-One-sample, where the effect is the sample mean against the reference value:
+The highway noise result, written up:
 
 > Mean sound level near the highway was `r sprintf("%.1f", tt$estimate)` dB, `r sprintf("%.1f", x - 50)` dB above the 50 dB guideline. The difference was not statistically significant, $t(9) = `r sprintf("%.2f", tt$statistic)`$, $p `r fmt_p_eq(tt$p.value)`$, 95% CI for the mean [`r sprintf("%.2f", tt$conf.int[1])`, `r sprintf("%.2f", tt$conf.int[2])`] dB, Cohen's $d = `r sprintf("%.2f", (x - 50)/s)`$.
 :::
@@ -490,7 +529,7 @@ The **rank** of a value is its position when the data are put in order from smal
 
 **Rank-based tests also work on ordinal data.** Because the rank-based tests in this chapter and the next only need a rank ordering, they are not limited to interval- or ratio-scale measurements (@sec-1scales) the way a $t$-test is. A $t$-test needs a mean, which requires numbers where the *distance* between values means something. Plenty of environmental data doesn't work that way: a water-quality rating (poor, fair, good, excellent), a disturbance-severity class, a Likert-style survey response. You can put those in order, but "the average disturbance class was 2.4" isn't meaningful the way "the average pH was 6.8" is.
 
-**Nonparametric alternatives to $t$-tests.** Your outcome is still continuous, but it's skewed, has outliers, or your sample is too small to trust normality. The **Wilcoxon signed-rank test** [@Wilcoxon1945] answers the same question as the one-sample $t$-test without assuming normality, and @sec-6signedrank runs it next. @sec-twosample adds its paired version and the **Mann-Whitney-Wilcoxon test** [@MannWhitney1947], the alternative to the independent-samples $t$-test.
+**Nonparametric alternatives to $t$-tests.** Your outcome is still continuous, but it's skewed, has outliers, or your sample is too small to trust normality. The **Wilcoxon signed-rank test** [@Wilcoxon1945] is the rank-based alternative to the one-sample $t$-test. It asks about the median instead of the mean and does not assume normality, and @sec-6signedrank runs it next. @sec-twosample adds its paired version and the **Mann-Whitney-Wilcoxon test** [@MannWhitney1947], the alternative to the independent-samples $t$-test.
 
 We'll state the assumptions explicitly for each test as we go through them.
 
@@ -644,9 +683,9 @@ lead_t <- t.test(lead, mu = 200, alternative = "less")
 +----------------+------------------------------------------------------------------------------------+
 | Test statistic | Subtract the reference value from each value (paired data: use the differences)    |
 |                |                                                                                    |
-|                | $V$ = sum of the ranks of the positive distances                                   |
+|                | $V$ = sum of the ranks of the positive differences                                 |
 |                |                                                                                    |
-|                | Zeros drop out                                                                     |
+|                | Values equal to the reference value (differences of 0) drop out                    |
 +----------------+------------------------------------------------------------------------------------+
 | Report         | Direction and the median                                                           |
 |                |                                                                                    |
@@ -661,7 +700,7 @@ lead_t <- t.test(lead, mu = 200, alternative = "less")
 
 ## Categorical data: the chi-square tests {#sec-6chisquare}
 
-Every test so far in this chapter needs an outcome you can at least put in order (@sec-1scales). But a lot of environmental data isn't continuous at all: a site either has an invasive species or it doesn't; a stream sample either exceeds a safety threshold or it doesn't; a plot falls into one land-cover category, not a number line. Counts in categories need a different kind of test. The **chi-square ($\chi^2$) tests** [@Pearson1900] compare the count observed in each category with the count expected under $H_0$.
+Every test so far in this chapter needs an outcome you can at least put in order (@sec-1scales). But many environmental outcomes are categories with no order, or a simple yes or no: a site either has an invasive species or it doesn't; a stream sample either exceeds a safety threshold or it doesn't; a plot falls into one land-cover category, not a number line. Counts in categories need a different kind of test. The **chi-square ($\chi^2$) tests** [@Pearson1900] compare the count observed in each category with the count expected under $H_0$.
 
 The $z$ and $t$ curves are shortcuts. Each one approximates a null distribution we could also build by simulation, and each is accurate only under its conditions, such as normality for $t$. When that condition failed in @sec-6signedrank, the signed-rank test skipped the curve and listed every possible arrangement of the ranks instead. The chi-square curve is another shortcut, this one for a statistic built from counts.
 
@@ -690,7 +729,7 @@ ggplot(df3, aes(x, density)) +
   labs(x = expression(chi^2*" (df = 3)"), y = "Density")
 ```
 
-For the signed-rank test in @sec-6signedrank, listing every possible arrangement of the ranks under $H_0$ gave the exact null distribution. For the chi-square tests, the chi-square curve approximates the null distribution of the statistic, and the approximation is good only when expected counts are large enough. Each chi-square test therefore comes with an expected-count rule.
+The chi-square curve is a good approximation only when expected counts are large enough, so each chi-square test comes with an expected-count rule.
 
 There are two chi-square tests. The goodness-of-fit test, below, works with one categorical variable. The test of independence, in @sec-7independence, works with two.
 
@@ -729,6 +768,10 @@ knitr::kable(
 -   **Null ($H_0$):** the proportions follow the stated pattern, 25% of fish in each zone, as in the historical baseline.
 -   **Alternative ($H_a$):** the proportions do not follow that pattern.
 
+**Assumption.** The goodness-of-fit test makes no assumption about the shape of your data, since categories aren't numbers. It does require expected counts of about 5 or more in each category [@Cochran1954; @Larntz1978]. The 5 is a conventional rule of thumb, not a value computed from these data or compared to a critical value. The rule tells you whether the chi-square curve is a trustworthy approximation. Check it before you run the test.
+
+The **expected count** for a category is the total count times the probability $H_0$ gives that category. This is the expected-value idea from @sec-probability applied to counts. Here, the expected count per zone is $200 \times 0.25 = 50$, comfortably above the minimum of 5. The proportions do not have to be equal. If a feeder count has historically logged 50% chickadees, 30% nuthatches and 20% titmice, then the expected counts for 100 visits are $100 \times 0.50 = 50$, $100 \times 0.30 = 30$ and $100 \times 0.20 = 20$. With only 12 visits they would be 6, 3.6 and 2.4. Two of the three are below 5, so the chi-square curve would not be a trustworthy approximation. When expected counts are too small, combine similar categories, or have R build the null distribution by simulation instead of using the chi-square curve, with `chisq.test(..., simulate.p.value = TRUE)`.
+
 ```{r}
 #| echo: true
 #| eval: false
@@ -747,11 +790,15 @@ knitr::kable(
 )
 ```
 
-**Assumption.** The goodness-of-fit test makes no assumption about the shape of your data, since categories aren't numbers. It does require expected counts of about 5 or more in each category [@Cochran1954; @Larntz1978]. The 5 is a conventional rule of thumb, not a value computed from these data or compared to a critical value. The rule tells you whether the chi-square curve is a trustworthy approximation. Check it before you run the test.
+**$\chi^2$ adds one term per category.** Build it one category at a time.
 
-The **expected count** for a category is the total count times the probability $H_0$ gives that category. This is the expected-value idea from @sec-probability applied to counts. Here, the expected count per zone is $200 \times 0.25 = 50$, comfortably above the minimum of 5. When expected counts are too small, combine similar categories, or have R build the null distribution by simulation instead of using the chi-square curve, with `chisq.test(..., simulate.p.value = TRUE)`.
+1.  Start with two counts. $O$ is the count we observed, and $E$ is the count $H_0$ says to expect.
+2.  Find the gap, $O - E$.
+3.  Square it. Squaring makes every gap positive, so gaps above and below the expected count cannot cancel, and it makes large gaps count more.
+4.  Divide by $E$, which judges the gap against the count we expected. A gap of 12 fish adds $144/50 = 2.88$ when we expected 50, and only $144/3{,}000 = 0.05$ when we expected 3,000.
+5.  Add up the results over all the categories.
 
-**$\chi^2$ adds one term per category.** For each category, subtract the expected count from the observed count, square the difference, and divide by the expected count. Then add these terms across categories: $\chi^2 = \sum \frac{(O-E)^2}{E}$.
+$$\chi^2 = \sum \frac{(O-E)^2}{E}$$
 
 ```{r}
 expected_gof <- rep(200 * 0.25, 4)
@@ -800,9 +847,15 @@ With $df = 3$, the critical value at $\alpha = 0.05$ is 7.81 (the same one marke
 
 : Summary of the chi-square goodness-of-fit test. {#tbl-6card-gof tbl-colwidths="[20,80]"}
 
+::: {.callout-important title="Results reporting: chi-square goodness-of-fit test"}
+A goodness-of-fit write-up gives the observed counts, the pattern they were compared with, $\chi^2$ with its df, and $p$.
+
+> The distribution of 200 fish across the four zones (38, 61, 52 and 49) did not differ significantly from an even split, $\chi^2(3) = 5.40$, $p = 0.145$.
+:::
+
 ## Chapter Summary
 
-**Why it matters.** A one-sample test asks whether one sample departs from a reference value. The $t$-test handles means, a rank-based test handles small samples too far from normal to trust $t$, and the chi-square goodness-of-fit test handles counts in categories. The $t$ and chi-square curves are shortcuts that hold only under their conditions. @sec-twosample uses the same three kinds of test to compare two conditions.
+**Why it matters.** A one-sample test asks whether one sample departs from a reference value. The $t$-test handles means, a rank-based test handles small samples too far from normal to trust $t$, and the chi-square goodness-of-fit test handles counts in categories. @sec-twosample uses the same three kinds of test to compare two conditions.
 
 **Core ideas**
 
